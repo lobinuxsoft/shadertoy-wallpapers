@@ -5,8 +5,9 @@
       http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
-    <!-- Written by the app when the user applies a shader. -->
-    <entry name="ShaderPath" type="String">
+    <!-- Written by the app when the user applies a shader: the scene description as JSON
+         (passes, compiled shader packs, textures), see app/src-tauri/src/description.rs. -->
+    <entry name="ShaderScene" type="String">
       <default></default>
     </entry>
     <entry name="ShaderId" type="String">

@@ -7,8 +7,12 @@ pub enum Error {
     Http(#[from] reqwest::Error),
     #[error("Shadertoy rechazó el pedido: {0}")]
     Api(String),
-    #[error("el shader {0} usa más de una pasada, texturas o buffers")]
-    NotSinglePass(String),
+    #[error("este shader todavía no se puede usar de fondo: {0}")]
+    Unsupported(String),
+    #[error("Shadertoy pidió un archivo que no es una imagen suya: {0}")]
+    InvalidMedia(String),
+    #[error("la ruta {0:?} no es UTF-8")]
+    NonUtf8Path(std::path::PathBuf),
     #[error("el id de shader «{0}» no es válido")]
     InvalidId(String),
     #[error("todavía no guardaste tu API key de Shadertoy")]

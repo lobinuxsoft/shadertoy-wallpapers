@@ -1,0 +1,40 @@
+{
+ "Shader": {
+  "ver": "0.1",
+  "info": {
+   "id": "tstKEY",
+   "name": "Test tstKEY",
+   "username": "tester",
+   "description": "fixture"
+  },
+  "renderpass": [
+   {
+    "inputs": [
+     {
+      "id": 33,
+      "src": "/presets/tex00.jpg",
+      "ctype": "keyboard",
+      "channel": 0,
+      "sampler": {
+       "filter": "linear",
+       "wrap": "clamp",
+       "vflip": "true",
+       "srgb": "false",
+       "internal": "byte"
+      },
+      "published": 1
+     }
+    ],
+    "outputs": [
+     {
+      "id": 37,
+      "channel": 0
+     }
+    ],
+    "name": "Image",
+    "type": "image",
+    "code": "void mainImage(out vec4 o, in vec2 f) { o = texelFetch(iChannel0, ivec2(32, 0), 0); }"
+   }
+  ]
+ }
+}

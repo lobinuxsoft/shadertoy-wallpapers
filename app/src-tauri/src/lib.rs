@@ -1,13 +1,16 @@
 mod api_key;
 mod cache;
 mod convert;
+mod description;
 mod error;
+mod media;
 mod plasma;
 mod qsb;
 mod shadertoy;
 
 use reqwest::Client;
 use tauri::State;
+use tauri::ipc::Response;
 
 use crate::error::{Error, Result};
 
@@ -25,14 +28,20 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'sta
 #[tauri::command]
 async fn search_shaders(http: State<'_, Http>, query: String, from: u32, num: u32) -> Result<Vec<shadertoy::Shader>> {
     let key = blocking(api_key::load).await?;
-    shadertoy::search_single_pass(&http.0, &key, query.trim(), from, num.min(MAX_PAGE)).await
+    shadertoy::search_shaders(&http.0, &key, query.trim(), from, num.min(MAX_PAGE)).await
 }
 
 #[tauri::command]
 async fn save_shader(http: State<'_, Http>, id: String) -> Result<cache::Entry> {
     let key = blocking(api_key::load).await?;
     let shader = shadertoy::fetch(&http.0, &key, &id).await?;
-    cache::store(&shader).await
+    cache::store(&http.0, &shader).await
+}
+
+/// Raw bytes of a texture or cubemap face for the preview, downloaded once into the cache.
+#[tauri::command]
+async fn media(http: State<'_, Http>, path: String) -> Result<Response> {
+    Ok(Response::new(media::read(&http.0, &path).await?))
 }
 
 #[tauri::command]
@@ -81,6 +90,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             search_shaders,
             save_shader,
+            media,
             list_cached,
             apply_wallpaper,
             set_api_key,
