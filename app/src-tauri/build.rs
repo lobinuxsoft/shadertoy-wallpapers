@@ -1,3 +1,27 @@
+/// Every command gets an ACL permission so the Shadertoy window (a remote page) can be granted
+/// `browser_import` alone; the main window is granted the rest in capabilities/default.json.
+const COMMANDS: &[&str] = &[
+    "search_shaders",
+    "save_shader",
+    "import_json",
+    "open_browser",
+    "browser_import",
+    "add_picture",
+    "add_cubemap",
+    "media",
+    "list_cached",
+    "apply_wallpaper",
+    "set_api_key",
+    "clear_api_key",
+    "has_api_key",
+    "qsb_available",
+];
+
 fn main() {
-    tauri_build::build();
+    let attributes =
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS));
+    if let Err(e) = tauri_build::try_build(attributes) {
+        eprintln!("tauri build failed: {e:#}");
+        std::process::exit(1);
+    }
 }

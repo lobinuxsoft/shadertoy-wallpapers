@@ -5,9 +5,9 @@ Proyecto aparte; más adelante se suma a YaguareteOS.
 
 Son dos piezas:
 
-- **App** (`app/`, Rust + Tauri 2 + SolidJS): busca shaders con la API REST de Shadertoy, los
-  muestra en una vista previa WebGL, adapta el GLSL a Qt 6, lo compila a `.qsb` con `qsb` y lo
-  guarda en una caché con nombre y autor. Desde ahí lo ponés de fondo.
+- **App** (`app/`, Rust + Tauri 2 + SolidJS): trae shaders de Shadertoy, los muestra en una vista
+  previa WebGL, adapta el GLSL a Qt 6, lo compila a `.qsb` con `qsb` y lo guarda en una caché con
+  nombre y autor. Desde ahí lo ponés de fondo.
 - **Plugin de fondo** (`plasma/package/`, QML): reproduce las pasadas compiladas con `ShaderEffect`,
   les pasa tiempo, resolución y mouse, respeta un límite de FPS y se pausa con ventanas a pantalla
   completa.
@@ -36,16 +36,40 @@ Diferencia conocida con Shadertoy: si un buffer lee a otro que va después (A le
 puede ver a B un cuadro más nuevo que en Shadertoy. Lo normal (B lee A, un buffer se lee a sí
 mismo) se comporta igual.
 
+## Cómo traer un shader
+
+No hace falta API key. La app tiene cuatro caminos:
+
+- **Shadertoy dentro de la app** (pestaña *Shadertoy* → *Abrir Shadertoy*): una ventana con
+  shadertoy.com donde navegás como siempre. En la página de un shader aparece el botón **Usar como
+  fondo**: toma el shader que la página ya cargó (pasadas, código, canales, nombre y autor) y lo
+  manda a la app, que lo muestra en la vista previa para que lo guardes. Si Shadertoy pide
+  verificar que sos una persona, lo resolvés en esa ventana. La app no hace pedidos por su cuenta
+  a esas páginas: las imágenes las toma de lo que el navegador ya bajó, y si falta alguna la baja
+  al guardar o te deja elegir una propia.
+- **Pegar código**: copiás cada pestaña del editor (Common, Buffer A–D, Image) y elegís qué lee
+  cada canal (un buffer, una imagen o un cubemap de tu disco).
+- **Archivo**: el JSON del botón *Export* de tu perfil de Shadertoy (trae tus shaders).
+- **Buscar (API)**: sólo si tenés API key. Shadertoy las da a cuentas Plata u Oro, con 1000
+  consultas por mes.
+
+En cualquier shader con texturas podés cambiar la imagen de un canal por una tuya (PNG o JPEG).
+
+La lectura de la página de Shadertoy está aislada en `app/src-tauri/src/browser/inject.js`
+(sección *READER*): si Shadertoy cambia su sitio y el botón deja de encontrar el shader, es lo
+único que hay que ajustar. Esa ventana sólo puede llamar a un comando de la app,
+`browser_import`, y sólo desde shadertoy.com (`capabilities/shadertoy-browser.json`).
+
 ## Requisitos
 
 - KDE Plasma 6 y Qt 6 con **Qt Shader Tools** (`qsb`). En Fedora/Bazzite viene en
   `qt6-qtshadertools` y queda en `/usr/lib64/qt6/bin/qsb`; la app lo busca ahí también.
 - Para compilar la app: Rust estable, Node.js y las dependencias de sistema de
   [Tauri 2 en Linux](https://v2.tauri.app/start/prerequisites/#linux).
-- Una **API key de Shadertoy**: la creás en shadertoy.com → tu perfil → *Apps*. La app la guarda
-  en el llavero del sistema (KWallet / Secret Service), nunca en un archivo.
-
-La API pública sólo devuelve los shaders que su autor publicó como *Public + API*.
+- Opcional, una **API key de Shadertoy** para buscar desde la app: la creás en shadertoy.com → tu
+  perfil → *Apps* (pide cuenta Plata u Oro). La app la guarda en el llavero del sistema (KWallet /
+  Secret Service), nunca en un archivo. La API sólo devuelve los shaders que su autor publicó
+  como *Public + API*.
 
 ## Uso
 
@@ -69,7 +93,8 @@ cd app && npm run tauri build
 
 ## Cómo funciona
 
-1. La app pide a `/api/v1/shaders/query/<texto>` una página de ids y baja cada shader.
+1. El shader llega como JSON (de la página de Shadertoy, del archivo exportado, del formulario de
+   pegar o de la API, que usan casi el mismo formato).
 2. `shadertoy.rs` arma una **descripción** del shader (`description.rs`): las pasadas en orden
    (Buffer A a D, después Image), el código Common y, por canal, qué lee (un buffer, una textura o
    un cubemap) con su filtro, repetición y `vflip`. La misma descripción la usan la vista previa y
@@ -98,7 +123,11 @@ cd app && npm run tauri build
 cd app/src-tauri && cargo test            # conversión y qsb (si está instalado)
 plasma/tests/run_scene_test.sh            # escena del plugin con Qt, fuera de Plasma
 app/tests/preview/run.sh                  # vista previa WebGL en WebKitGTK
+app/tests/browser/run.sh                  # botón "Usar como fondo" contra un Shadertoy falso
 ```
+
+`cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a
+`browser_import`, y sólo desde shadertoy.com.
 
 Las dos últimas dibujan el shader de prueba `app/src-tauri/tests/fixtures/multipass.json` (dos
 buffers con realimentación, Common, una textura y un cubemap) y revisan píxeles: que el buffer se

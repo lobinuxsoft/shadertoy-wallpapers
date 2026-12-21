@@ -6,6 +6,8 @@ use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use sha2::{Digest, Sha256};
+
 use crate::description::{Buffer, Description, Filter, Input, InputKind, Pass, PassKind, VERSION, Wrap};
 use crate::error::{Error, Result};
 
@@ -18,6 +20,9 @@ pub struct Shader {
     pub name: String,
     pub author: String,
     pub description: String,
+    /// The shader's page on Shadertoy; empty for code pasted without a link.
+    #[serde(default)]
+    pub url: String,
     /// Every pass with its inputs, ready for the preview and the cache.
     pub program: Description,
     /// Why this shader cannot be used as a wallpaper yet; `None` when it can.
@@ -40,6 +45,7 @@ struct ShaderReply {
     error: Option<String>,
 }
 
+/// One shader as the API, the site's own pages and the profile's JSON export all write it.
 #[derive(Deserialize)]
 pub(crate) struct RawShader {
     info: Info,
@@ -48,8 +54,12 @@ pub(crate) struct RawShader {
 
 #[derive(Deserialize)]
 struct Info {
+    /// Empty for code pasted without a link; a local id is made from the code.
+    #[serde(default)]
     id: String,
+    #[serde(default)]
     name: String,
+    #[serde(default)]
     username: String,
     #[serde(default)]
     description: String,
@@ -61,6 +71,7 @@ struct RenderPass {
     inputs: Vec<RawInput>,
     #[serde(default)]
     outputs: Vec<RawOutput>,
+    #[serde(default)]
     code: String,
     #[serde(default)]
     name: String,
@@ -75,6 +86,8 @@ struct RawInput {
     /// The API calls it `src`; the site's own JSON export calls it `filepath`.
     #[serde(default, alias = "filepath")]
     src: String,
+    /// `ctype` in the API, `type` in the site's own JSON.
+    #[serde(alias = "type")]
     ctype: String,
     channel: u8,
     #[serde(default)]
@@ -98,20 +111,27 @@ struct RawOutput {
 }
 
 /// Shadertoy ids are six alphanumerics; checking keeps them safe as URL and path segments.
+pub fn is_remote_id(id: &str) -> bool {
+    id.len() == 6 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// A shader id the cache accepts: a Shadertoy id, or `local-` and 12 hex digits for code
+/// pasted without a link.
 pub fn validate_id(id: &str) -> Result<()> {
-    if id.len() == 6 && id.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        Ok(())
-    } else {
-        Err(Error::InvalidId(id.to_owned()))
-    }
+    let local = id
+        .strip_prefix("local-")
+        .is_some_and(|h| h.len() == 12 && h.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+    if is_remote_id(id) || local { Ok(()) } else { Err(Error::InvalidId(id.to_owned())) }
 }
 
 /// Media live under `/media/a/` (content-hashed) or, for very old shaders, `/presets/`.
+/// `/local/` names a picture the user chose, already copied into the media cache.
 /// Anything else is refused so a crafted reply cannot point the download elsewhere.
 pub fn validate_media(path: &str) -> Result<()> {
     let name = path
         .strip_prefix("/media/a/")
         .or_else(|| path.strip_prefix("/presets/"))
+        .or_else(|| path.strip_prefix("/local/"))
         .ok_or_else(|| Error::InvalidMedia(path.to_owned()))?;
     let (stem, ext) = name.rsplit_once('.').ok_or_else(|| Error::InvalidMedia(path.to_owned()))?;
     let stem_ok = !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
@@ -140,7 +160,9 @@ pub async fn search(client: &Client, key: &str, query: &str, from: u32, num: u32
 }
 
 pub async fn fetch(client: &Client, key: &str, id: &str) -> Result<Shader> {
-    validate_id(id)?;
+    if !is_remote_id(id) {
+        return Err(Error::InvalidId(id.to_owned()));
+    }
     let reply: ShaderReply = client
         .get(format!("{API}/shaders/{id}"))
         .query(&[("key", key)])
@@ -164,16 +186,65 @@ pub async fn search_shaders(client: &Client, key: &str, query: &str, from: u32, 
 }
 
 pub(crate) fn from_raw(raw: RawShader) -> Result<Shader> {
-    validate_id(&raw.info.id)?;
     let (program, unsupported) = build(&raw.renderpass);
+    let id = if raw.info.id.is_empty() { local_id(&raw.renderpass) } else { raw.info.id };
+    validate_id(&id)?;
+    let url = if is_remote_id(&id) { format!("{SITE}/view/{id}") } else { String::new() };
     Ok(Shader {
-        id: raw.info.id,
-        name: raw.info.name,
+        name: if raw.info.name.trim().is_empty() { id.clone() } else { raw.info.name },
+        id,
+        url,
         author: raw.info.username,
         description: raw.info.description,
         program,
         unsupported,
     })
+}
+
+/// Pasted code without a link gets an id from its own text, so pasting it again reuses the
+/// same cache folder instead of piling up copies.
+fn local_id(passes: &[RenderPass]) -> String {
+    let mut hash = Sha256::new();
+    for pass in passes {
+        hash.update(pass.kind.as_bytes());
+        hash.update([0]);
+        hash.update(pass.code.as_bytes());
+        hash.update([0]);
+    }
+    let digest = hash.finalize();
+    let hex: String = digest.iter().take(6).map(|b| format!("{b:02x}")).collect();
+    format!("local-{hex}")
+}
+
+/// Shaders from JSON: the API's `{"Shader": …}`, one `{info, renderpass}` object, or the list
+/// the profile's Export button writes. Every entry must parse; a broken file is an error.
+pub fn parse_json(text: &str) -> Result<Vec<Shader>> {
+    let value: Value = serde_json::from_str(text)?;
+    let entries = match value {
+        Value::Array(items) => items,
+        other => vec![other],
+    };
+    let mut shaders = Vec::with_capacity(entries.len());
+    for mut entry in entries {
+        if let Some(inner) = entry.get_mut("Shader").map(Value::take) {
+            entry = inner;
+        }
+        let raw: RawShader = serde_json::from_value(entry)?;
+        shaders.push(from_raw(raw)?);
+    }
+    if shaders.is_empty() {
+        return Err(Error::Api("el archivo no tiene shaders".into()));
+    }
+    Ok(shaders)
+}
+
+/// A shader the in-app browser read from a Shadertoy page.
+pub fn parse_page_shader(value: Value) -> Result<Shader> {
+    let raw: RawShader = serde_json::from_value(value)?;
+    if !is_remote_id(&raw.info.id) {
+        return Err(Error::InvalidId(raw.info.id));
+    }
+    from_raw(raw)
 }
 
 /// Output ids Shadertoy gives each buffer, in its current numeric form and its older string form.
@@ -428,9 +499,58 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn site_format_and_export_list_parse() {
+        // The site's own JSON says `type` and `filepath` where the API says `ctype` and `src`.
+        let api = include_str!("../tests/fixtures/multipass.json");
+        let site = api.replace("\"ctype\"", "\"type\"").replace("\"src\"", "\"filepath\"");
+        let value: Value = serde_json::from_str(&site).unwrap();
+        let list = serde_json::to_string(&vec![value["Shader"].clone(), value["Shader"].clone()]).unwrap();
+        let shaders = parse_json(&list).unwrap();
+        assert_eq!(shaders.len(), 2);
+        assert_eq!(shaders[0].program, parse(api).program);
+        assert_eq!(shaders[0].url, "https://www.shadertoy.com/view/tstMPS");
+    }
+
+    #[test]
+    fn pasted_code_gets_a_stable_local_id() {
+        let json = r#"{"info": {"name": "Mío", "username": "yo"},
+            "renderpass": [{"type": "image", "code": "void mainImage(out vec4 o, in vec2 f) { o = vec4(1.0); }"}]}"#;
+        let a = parse_json(json).unwrap().remove(0);
+        let b = parse_json(json).unwrap().remove(0);
+        assert!(a.id.starts_with("local-"));
+        assert_eq!(a.id, b.id);
+        assert!(a.url.is_empty());
+        assert!(validate_id(&a.id).is_ok());
+        assert!(validate_id("local-ZZ").is_err());
+    }
+
+    /// The shape the app's paste form writes (app/src/paste.tsx).
+    #[test]
+    fn paste_form_json_parses() {
+        let json = r#"{"info": {"id": "", "name": "Pegado", "username": "alguien", "description": ""},
+            "renderpass": [
+              {"type": "common", "name": "Common", "code": "float k() { return 1.0; }", "inputs": [], "outputs": []},
+              {"type": "buffer", "name": "Buffer A", "code": "void mainImage(out vec4 o, in vec2 f) { o = vec4(k()); }",
+               "inputs": [{"ctype": "buffer", "id": 257, "channel": 0, "sampler": {"filter": "linear", "wrap": "clamp", "vflip": "true"}}],
+               "outputs": [{"id": 257, "channel": 0}]},
+              {"type": "image", "name": "Image", "code": "void mainImage(out vec4 o, in vec2 f) { o = texture(iChannel0, f); }",
+               "inputs": [{"ctype": "buffer", "id": 257, "channel": 0, "sampler": {"filter": "linear", "wrap": "clamp", "vflip": "true"}},
+                          {"ctype": "texture", "src": "/local/00112233445566778899aabbccddeeff.png", "channel": 1,
+                           "sampler": {"filter": "mipmap", "wrap": "repeat", "vflip": "true"}}],
+               "outputs": [{"id": 37, "channel": 0}]}]}"#;
+        let shader = parse_json(json).unwrap().remove(0);
+        assert_eq!(shader.unsupported, None);
+        assert_eq!(shader.author, "alguien");
+        assert_eq!(shader.program.passes.len(), 2);
+        assert_eq!(shader.program.passes[0].buffer, Some(Buffer::A));
+        assert_eq!(shader.program.passes[1].inputs[1].media, vec!["/local/00112233445566778899aabbccddeeff.png"]);
+    }
+
+    #[test]
     fn media_paths_are_checked() {
         assert!(validate_media("/media/a/0c7bf5fe9462d5bf.png").is_ok());
         assert!(validate_media("/presets/tex00.jpg").is_ok());
+        assert!(validate_media("/local/0123abcd_1.png").is_ok());
         assert!(validate_media("/media/a/../../etc/passwd.png").is_err());
         assert!(validate_media("https://evil.example/x.png").is_err());
         assert!(validate_media("/media/a/x.gif").is_err());

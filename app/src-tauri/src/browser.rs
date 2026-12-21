@@ -1,0 +1,68 @@
+//! Shadertoy inside the app: a second window on shadertoy.com where the user browses as in any
+//! browser (and passes Cloudflare's check themselves, if it shows). On a shader's page,
+//! `browser/inject.js` adds a "Usar como fondo" button that hands the shader the page already
+//! loaded to [`browser_import`]. That command only proposes it: the main window shows it in the
+//! preview, and saving or applying it is still the user's click there.
+
+use std::collections::HashMap;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde::Deserialize;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
+
+use crate::error::{Error, Result};
+use crate::media;
+use crate::shadertoy::{self, SITE};
+
+pub const LABEL: &str = "shadertoy";
+/// Event the main window listens to; carries a [`shadertoy::Shader`].
+pub const IMPORTED: &str = "shader-imported";
+const SCRIPT: &str = include_str!("browser/inject.js");
+
+pub fn open<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        window.show()?;
+        window.set_focus()?;
+        return Ok(());
+    }
+    let url = tauri::Url::parse(SITE).map_err(|e| Error::Api(e.to_string()))?;
+    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
+        .title("Shadertoy")
+        .inner_size(1280.0, 860.0)
+        .initialization_script(SCRIPT)
+        .build()?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct PageShader {
+    /// The shader as the page holds it (`{info, renderpass}`).
+    shader: Value,
+    /// Pictures the page already had in its cache, base64 by media path.
+    #[serde(default)]
+    media: HashMap<String, String>,
+}
+
+/// Runs only for pages on shadertoy.com (see `capabilities/shadertoy-browser.json`).
+pub async fn import<R: Runtime>(app: &AppHandle<R>, page: PageShader) -> Result<String> {
+    let shader = shadertoy::parse_page_shader(page.shader)?;
+    let wanted = shader.program.media();
+    for (path, data) in &page.media {
+        // Only pictures this shader reads; anything else the page sends is ignored.
+        if !wanted.contains(&path.as_str()) {
+            continue;
+        }
+        if let Ok(bytes) = STANDARD.decode(data) {
+            // A bad picture is simply downloaded later, or replaced by the user.
+            let _ = media::seed(path, &bytes).await;
+        }
+    }
+    let name = shader.name.clone();
+    app.emit_to("main", IMPORTED, &shader)?;
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.set_focus();
+    }
+    Ok(name)
+}

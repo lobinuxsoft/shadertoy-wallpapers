@@ -28,7 +28,8 @@ pub async fn apply(entry: &Entry) -> Result<()> {
 fn script(entry: &Entry, scene: &str) -> Result<String> {
     let config = serde_json::to_string(&serde_json::json!({
         "ShaderScene": scene,
-        "ShaderId": entry.id,
+        // The badge links to Shadertoy only for shaders that come from there.
+        "ShaderId": if entry.url.is_empty() { "" } else { entry.id.as_str() },
         "ShaderName": entry.name,
         "ShaderAuthor": entry.author,
     }))?;

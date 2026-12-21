@@ -110,7 +110,7 @@ pub async fn store(client: &Client, shader: &Shader) -> Result<Entry> {
         name: shader.name.clone(),
         author: shader.author.clone(),
         description: shader.description.clone(),
-        url: format!("{}/view/{}", shadertoy::SITE, shader.id),
+        url: shader.url.clone(),
         scene: scene_path,
     };
     fs::write(dir.join("meta.json"), serde_json::to_vec_pretty(&entry)?).await?;

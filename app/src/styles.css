@@ -29,3 +29,19 @@ footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem
 .tags { margin: 0.2rem 0 0; font-size: 0.8rem; color: #8a8d96; }
 .tags .warning { margin: 0; }
 .card.unsupported { opacity: 0.6; }
+.intro { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.5rem; }
+.intro p { margin: 0; }
+.intro button { align-self: flex-start; }
+.paste { display: flex; flex-direction: column; gap: 0.6rem; }
+.paste label { display: flex; flex-direction: column; gap: 0.2rem; }
+.paste label.inline, label.inline { flex-direction: row; align-items: center; gap: 0.3rem; display: inline-flex; }
+.paste input { min-width: 0; }
+.paste textarea { width: 100%; box-sizing: border-box; min-height: 10rem; font-family: ui-monospace, monospace; font-size: 0.8rem; background: #1d1f25; color: inherit; border: 1px solid #3a3d46; border-radius: 6px; }
+.paste fieldset { border: 1px solid #3a3d46; border-radius: 8px; display: flex; flex-direction: column; gap: 0.4rem; }
+.paste fieldset.off { opacity: 0.7; }
+.channels { display: flex; flex-direction: column; gap: 0.3rem; }
+.channel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.channel select, .channel input[type="file"] { max-width: 14rem; }
+.pictures { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
+.pictures p { margin: 0; }
+.picture { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; }

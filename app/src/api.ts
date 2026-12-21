@@ -32,6 +32,8 @@ export interface Shader {
   name: string;
   author: string;
   description: string;
+  /** Page on Shadertoy; empty for pasted code without a link. */
+  url: string;
   program: Program;
   /** Why it cannot be a wallpaper yet (keyboard, video, sound…), or null. */
   unsupported: string | null;
@@ -48,7 +50,24 @@ export interface CachedShader {
 
 export const searchShaders = (query: string, from: number, num: number) =>
   invoke<Shader[]>("search_shaders", { query, from, num });
-export const saveShader = (id: string) => invoke<CachedShader>("save_shader", { id });
+export const saveShader = (shader: Shader) => invoke<CachedShader>("save_shader", { shader });
+export const importJson = (text: string) => invoke<Shader[]>("import_json", { text });
+export const openBrowser = () => invoke<void>("open_browser");
+/** Stores a PNG or JPEG the user chose and returns its media path (`/local/…`). */
+export const addPicture = (bytes: ArrayBuffer) => invoke<string>("add_picture", new Uint8Array(bytes));
+/** Six pictures already added, in +X, -X, +Y, -Y, +Z, -Z order; returns face 0's path. */
+export const addCubemap = (faces: string[]) => invoke<string>("add_cubemap", { faces });
+
+/** Event the Shadertoy window sends when "Usar como fondo" is pressed on a shader's page. */
+export const IMPORTED = "shader-imported";
+
+/** Shadertoy's naming for cubemap faces 1 to 5, next to face 0 (same rule as the app's Rust side). */
+export const cubeFaces = (first: string) => {
+  const dot = first.lastIndexOf(".");
+  const stem = first.slice(0, dot);
+  const ext = first.slice(dot);
+  return [first, ...[1, 2, 3, 4, 5].map((i) => `${stem}_${i}${ext}`)];
+};
 export const media = (path: string) => invoke<ArrayBuffer>("media", { path });
 export const listCached = () => invoke<CachedShader[]>("list_cached");
 export const applyWallpaper = (id: string) => invoke<void>("apply_wallpaper", { id });

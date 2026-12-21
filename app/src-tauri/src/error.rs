@@ -11,6 +11,12 @@ pub enum Error {
     Unsupported(String),
     #[error("Shadertoy pidió un archivo que no es una imagen suya: {0}")]
     InvalidMedia(String),
+    #[error("no se pudo bajar {0} de Shadertoy ({1}); elegí una imagen propia para ese canal")]
+    Download(String, String),
+    #[error("falta la imagen {0}; volvé a elegirla")]
+    MissingPicture(String),
+    #[error("un cubemap necesita seis imágenes, en orden +X, -X, +Y, -Y, +Z, -Z")]
+    CubemapFaces,
     #[error("la ruta {0:?} no es UTF-8")]
     NonUtf8Path(std::path::PathBuf),
     #[error("el id de shader «{0}» no es válido")]
@@ -33,6 +39,8 @@ pub enum Error {
     Dbus(#[from] zbus::Error),
     #[error("no encontré la carpeta de datos del usuario")]
     NoDataDir,
+    #[error("problema con la ventana de la app: {0}")]
+    Window(#[from] tauri::Error),
     #[error("la tarea se cortó: {0}")]
     Join(String),
 }
