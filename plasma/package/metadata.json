@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lobinux"
+            }
+        ],
+        "Id": "ar.lobinux.shadertoywallpaper",
+        "License": "GPL-3.0-or-later",
+        "Name": "Shadertoy Wallpaper",
+        "Name[es]": "Fondo Shadertoy",
+        "Description": "Animated wallpaper from a single-pass Shadertoy shader, always crediting its author",
+        "Description[es]": "Fondo animado con un shader de Shadertoy de una pasada, siempre con el crédito de su autor",
+        "Version": "0.1.0",
+        "Website": "https://github.com/lobinuxsoft/shadertoy-wallpapers"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
