@@ -57,8 +57,14 @@ En cualquier shader con texturas podés cambiar la imagen de un canal por una tu
 
 La lectura de la página de Shadertoy está aislada en `app/src-tauri/src/browser/inject.js`
 (sección *READER*): si Shadertoy cambia su sitio y el botón deja de encontrar el shader, es lo
-único que hay que ajustar. Esa ventana sólo puede llamar a un comando de la app,
-`browser_import`, y sólo desde shadertoy.com (`capabilities/shadertoy-browser.json`).
+único que hay que ajustar. Ese script no toca objetos del navegador ni hace pedidos propios, y
+fuera de la página de un shader (ingreso, verificación de Cloudflare) sólo informa errores. La
+ventana sólo puede llamar a dos comandos de la app, `browser_import` y `browser_log`, y sólo desde
+shadertoy.com (`capabilities/shadertoy-browser.json`).
+
+Si algo falla en esa ventana, los errores de la página aparecen en la pestaña *Shadertoy* de la
+app, en la terminal y en `~/.local/share/shadertoy-wallpapers/browser.log`. El botón *Abrir
+inspector* (o clic derecho → *Inspeccionar elemento*) abre la consola de esa ventana.
 
 ## Requisitos
 

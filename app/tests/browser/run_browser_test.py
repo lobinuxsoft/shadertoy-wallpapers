@@ -3,11 +3,11 @@
 """Checks the Shadertoy window's page script (src-tauri/src/browser/inject.js) against a fake
 Shadertoy served on localhost, in WebKitGTK (the engine Tauri uses on Linux).
 
-The fake page does what Shadertoy's view page does as far as the script relies on it: it asks
-its own server for the shader with POST /shadertoy and loads the shader's pictures. Two pages
-cover the script's two ways to find the shader:
-  /view/tstMPS  only the POST answer (site format: `type`, `filepath`),
-  /view/tstONE  a page player object with exportToJSON(), as gShaderToy has.
+Pages:
+  /view/tstMPS  a player object with exportToJSON(), as a `var` global; the page also loads
+                the shader's pictures, as Shadertoy does, so they sit in the browser cache
+  /view/tstONE  a player kept in a `let` global with only its parts (mInfo, mEffect)
+  /signin       a page that throws: no button there, but the error reaches the app
 
 This proves the script against our idea of the page, not against shadertoy.com itself.
 Usage: run_browser_test.py   (under xvfb-run when there is no display)
@@ -30,35 +30,42 @@ app = pathlib.Path(__file__).resolve().parents[2]
 fixtures = app / "src-tauri" / "tests" / "fixtures"
 script = (app / "src-tauri" / "src" / "browser" / "inject.js").read_text()
 
-# The multipass fixture in the site's own JSON shape.
-api = json.loads((fixtures / "multipass.json").read_text())["Shader"]
-site = json.loads(json.dumps(api).replace('"ctype"', '"type"').replace('"src"', '"filepath"'))
-single = json.loads((fixtures / "single.json").read_text())["Shader"]
+# The fixtures in the site's own JSON shape (`type`, `filepath`).
+def site(name):
+    api = json.loads((fixtures / f"{name}.json").read_text())["Shader"]
+    return json.loads(json.dumps(api).replace('"ctype"', '"type"').replace('"src"', '"filepath"'))
 
-VIEW_POST = """<!doctype html><html><body><h1>fake view</h1><script>
-const xhr = new XMLHttpRequest();
-xhr.open("POST", "/shadertoy", true);
-xhr.responseType = "json";
-xhr.onload = () => {
-  const shader = xhr.response[0];
-  for (const pass of shader.renderpass) for (const input of pass.inputs) {
-    if (input.type === "texture") { const i = new Image(); i.src = input.filepath; }
-    if (input.type === "cubemap") for (let f = 0; f < 6; f++) {
-      const dot = input.filepath.lastIndexOf(".");
-      const i = new Image();
-      i.src = f === 0 ? input.filepath : input.filepath.slice(0, dot) + "_" + f + input.filepath.slice(dot);
-    }
+multipass = site("multipass")
+single = site("single")
+
+LOAD_PICTURES = """
+for (const pass of SHADER.renderpass) for (const input of pass.inputs) {
+  if (input.type === "texture") { const i = new Image(); i.src = input.filepath; }
+  if (input.type === "cubemap") for (let f = 0; f < 6; f++) {
+    const dot = input.filepath.lastIndexOf(".");
+    const i = new Image();
+    i.src = f === 0 ? input.filepath : input.filepath.slice(0, dot) + "_" + f + input.filepath.slice(dot);
   }
-  setTimeout(() => document.title = "LOADED", 500);
-};
-xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-xhr.send("s=" + encodeURIComponent(JSON.stringify({ shaders: [location.pathname.split("/")[2]] })) + "&nt=1&nl=1&np=1");
-</script></body></html>"""
+}"""
 
-VIEW_PLAYER = """<!doctype html><html><body><h1>fake view</h1><script>
-window.gShaderToy = { exportToJSON: () => (%s) };
-setTimeout(() => document.title = "LOADED", 300);
-</script></body></html>""" % json.dumps(single)
+PAGES = {
+    "/view/tstMPS": f"""<!doctype html><html><body><canvas id="demogl"></canvas><script>
+const SHADER = {json.dumps(multipass)};
+var gShaderToy = {{ exportToJSON: () => SHADER }};
+{LOAD_PICTURES}
+setTimeout(() => document.title = "LOADED", 1500);
+</script></body></html>""",
+    "/view/tstONE": f"""<!doctype html><html><body><canvas id="demogl"></canvas><script>
+const SHADER = {json.dumps(single)};
+let gShaderToy = {{ mInfo: SHADER.info, mEffect: {{ exportToJSON: () => SHADER.renderpass }} }};
+setTimeout(() => document.title = "LOADED", 1500);
+</script></body></html>""",
+    "/signin": """<!doctype html><html><body><form></form><script>
+setTimeout(() => { document.title = "LOADED"; null.boom(); }, 1500);
+</script></body></html>""",
+}
+
+calls = []
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -74,10 +81,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/view/tstMPS":
-            self.send(VIEW_POST.encode(), "text/html")
-        elif self.path == "/view/tstONE":
-            self.send(VIEW_PLAYER.encode(), "text/html")
+        if self.path in PAGES:
+            self.send(PAGES[self.path].encode(), "text/html")
         elif self.path.startswith("/media/a/"):
             file = fixtures / "media" / pathlib.Path(self.path).name
             self.send(file.read_bytes(), "image/png", cache=True)
@@ -86,26 +91,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        if self.path == "/result":
-            sent.append(json.loads(body))
+        if self.path == "/call":
+            calls.append(json.loads(body))
             self.send(b"{}", "application/json")
-        elif self.path == "/shadertoy":
-            self.send(json.dumps([site]).encode(), "application/json")
         else:
             self.send_error(404)
 
 
-sent = []
 server = socketserver.TCPServer(("127.0.0.1", 0), Handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_address[1]}"
 
-# Stands in for Tauri's IPC: records what the script would hand the app.
+# Stands in for Tauri's IPC: records every call the script makes to the app.
 MOCK = """
 window.__shadertoyWallpapersTest = true;
 window.__TAURI_INTERNALS__ = { invoke: async (cmd, args) => {
-  await fetch("/result", { method: "POST", body: JSON.stringify({ cmd, page: args.page }) });
-  document.title = "SENT";
+  await fetch("/call", { method: "POST", body: JSON.stringify({ cmd, args, at: location.pathname }) });
+  if (cmd === "browser_import") document.title = "SENT";
   return "ok";
 } };
 """
@@ -120,61 +122,68 @@ window = Gtk.OffscreenWindow()
 window.add(view)
 window.show_all()
 
-results = {}
-queue = ["tstMPS", "tstONE"]
-current = {}
+queue = ["/view/tstMPS", "/view/tstONE", "/signin"]
+buttons = {}
 
 
 def next_page():
     if not queue:
-        Gtk.main_quit()
+        GLib.timeout_add(500, Gtk.main_quit)
         return
-    current["id"] = queue.pop(0)
-    view.load_uri(f"{base}/view/{current['id']}")
+    view.load_uri(base + queue.pop(0))
+
+
+def clicked(view, result, path):
+    value = view.evaluate_javascript_finish(result)
+    buttons[path] = value.to_boolean()
+    if not buttons[path]:
+        next_page()
 
 
 def on_title(view, _param):
     title = view.get_title() or ""
+    path = view.get_uri()[len(base):]
     if title == "LOADED":
-        view.evaluate_javascript("document.getElementById('shadertoy-wallpapers-use').click()", -1,
-                                 None, None, None, None, None)
+        js = "(() => { const b = document.querySelector('[data-shadertoy-wallpapers]'); if (b) b.click(); return !!b; })()"
+        view.evaluate_javascript(js, -1, None, None, None, clicked, path)
     elif title == "SENT":
-        results[current["id"]] = sent[-1]
         next_page()
 
 
 def timeout():
-    print("timed out; got", list(results))
+    print("timed out")
     Gtk.main_quit()
 
 
 view.connect("notify::title", on_title)
-GLib.timeout_add_seconds(30, timeout)
+GLib.timeout_add_seconds(40, timeout)
 next_page()
 Gtk.main()
 server.shutdown()
 
 failures = []
-mps = results.get("tstMPS")
-if not mps:
-    failures.append("POST page: nothing sent")
+imports = {c["at"]: c["args"]["page"] for c in calls if c["cmd"] == "browser_import"}
+logs = [c for c in calls if c["cmd"] == "browser_log"]
+
+mps = imports.get("/view/tstMPS")
+if not mps or mps["shader"]["info"]["id"] != "tstMPS" or len(mps["shader"]["renderpass"]) != len(multipass["renderpass"]):
+    failures.append("exportToJSON page: shader not sent whole")
 else:
-    shader = mps["page"]["shader"]
-    if mps["cmd"] != "browser_import" or shader["info"]["id"] != "tstMPS":
-        failures.append(f"POST page: wrong shader or command: {mps['cmd']} {shader['info']['id']}")
-    if len(shader["renderpass"]) != len(site["renderpass"]):
-        failures.append("POST page: passes missing")
-    media = set(mps["page"]["media"])
     expected = {"/media/a/fixturetexture.png", "/media/a/fixturecube.png"} | {
         f"/media/a/fixturecube_{i}.png" for i in range(1, 6)}
-    if media != expected:
-        # Taken from the browser cache only; a miss is downloaded by the app instead.
-        failures.append(f"POST page: cached pictures {sorted(media)}")
-one = results.get("tstONE")
-if not one or one["page"]["shader"]["info"]["id"] != "tstONE":
-    failures.append("player page: shader not taken from exportToJSON()")
+    if set(mps["media"]) != expected:
+        failures.append(f"exportToJSON page: cached pictures {sorted(mps['media'])}")
+one = imports.get("/view/tstONE")
+if not one or one["shader"]["info"]["id"] != "tstONE" or len(one["shader"]["renderpass"]) != 1:
+    failures.append("let-global page: shader not built from mInfo and mEffect")
+if buttons.get("/signin"):
+    failures.append("sign-in page: the button showed up")
+if not any(l["at"] == "/signin" and "boom" in l["args"]["entry"]["message"] for l in logs):
+    failures.append(f"sign-in page: its error did not reach the app ({logs})")
+if any(l["at"] != "/signin" for l in logs):
+    failures.append(f"errors reported on pages that had none: {logs}")
 
 if failures:
     print("\n".join(failures))
     sys.exit(1)
-print("ok: script finds the shader in both page shapes and sends its 7 cached pictures")
+print("ok: shader found both ways with its 7 cached pictures; no button on other pages; page errors reach the app")

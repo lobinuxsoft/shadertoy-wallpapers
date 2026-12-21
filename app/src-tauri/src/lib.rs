@@ -56,6 +56,17 @@ async fn browser_import<R: Runtime>(app: AppHandle<R>, page: browser::PageShader
     browser::import(&app, page).await
 }
 
+/// Called from shadertoy.com pages in the Shadertoy window only: an error a page ran into.
+#[tauri::command]
+async fn browser_log<R: Runtime>(app: AppHandle<R>, entry: browser::LogEntry) -> Result<()> {
+    browser::log(&app, entry).await
+}
+
+#[tauri::command]
+async fn browser_devtools<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    browser::devtools(&app)
+}
+
 /// A picture the user chose for a channel; the request body is the file itself.
 #[tauri::command]
 async fn add_picture(request: tauri::ipc::Request<'_>) -> Result<String> {
@@ -125,6 +136,8 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             import_json,
             open_browser,
             browser_import,
+            browser_log,
+            browser_devtools,
             add_picture,
             add_cubemap,
             media,
@@ -184,6 +197,10 @@ mod acl_tests {
         // shadertoy.com pages may hand over a shader…
         let shader_page = "https://www.shadertoy.com/view/tstONE";
         assert!(get_ipc_response(&browser, request("browser_import", shader_page, page.clone())).is_ok());
+        // …and report its errors, from any shadertoy.com page (sign-in included).
+        let entry = serde_json::json!({ "entry": { "kind": "error", "message": "x", "source": "", "page": "" } });
+        assert!(get_ipc_response(&browser, request("browser_log", "https://www.shadertoy.com/signin", entry.clone())).is_ok());
+        assert!(get_ipc_response(&browser, request("browser_log", "https://evil.example/", entry)).is_err());
         // …and nothing else, from no other site.
         assert!(get_ipc_response(&browser, request("save_shader", shader_page, serde_json::json!({}))).is_err());
         assert!(get_ipc_response(&browser, request("set_api_key", shader_page, serde_json::json!({"key": "x"}))).is_err());

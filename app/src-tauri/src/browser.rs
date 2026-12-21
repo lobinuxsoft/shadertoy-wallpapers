@@ -10,7 +10,10 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::Value;
+use serde::Serialize;
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
+use tokio::io::AsyncWriteExt;
 
 use crate::error::{Error, Result};
 use crate::media;
@@ -19,6 +22,10 @@ use crate::shadertoy::{self, SITE};
 pub const LABEL: &str = "shadertoy";
 /// Event the main window listens to; carries a [`shadertoy::Shader`].
 pub const IMPORTED: &str = "shader-imported";
+/// Event with a [`LogEntry`]: an error the Shadertoy window ran into.
+pub const LOGGED: &str = "browser-log";
+/// The log file stops growing here; it is for reading a failure, not for keeping history.
+const MAX_LOG_BYTES: u64 = 1024 * 1024;
 const SCRIPT: &str = include_str!("browser/inject.js");
 
 pub fn open<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
@@ -32,7 +39,59 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
         .title("Shadertoy")
         .inner_size(1280.0, 860.0)
         .initialization_script(SCRIPT)
+        // Right click → Inspect, also in release builds, to read what a page complains about.
+        .devtools(true)
+        // Pages may open their own windows (sign-in helpers, links with target=_blank), as in
+        // any browser; they share this window's session. Tauri refuses them by default.
+        .on_new_window(|url, _features| {
+            if url.scheme() == "https" { NewWindowResponse::Allow } else { NewWindowResponse::Deny }
+        })
         .build()?;
+    Ok(())
+}
+
+/// Opens the web inspector of the Shadertoy window (console, network), for diagnosing.
+pub fn devtools<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
+    open(app)?;
+    if let Some(window) = app.get_webview_window(LABEL) {
+        window.open_devtools();
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct LogEntry {
+    pub kind: String,
+    pub message: String,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub page: String,
+}
+
+fn log_path() -> Result<std::path::PathBuf> {
+    let data = dirs::data_dir().ok_or(Error::NoDataDir)?;
+    Ok(data.join("shadertoy-wallpapers").join("browser.log"))
+}
+
+/// An error from a shadertoy.com page: printed to the terminal, appended to `browser.log` in
+/// the app's data folder and shown in the main window's Shadertoy tab.
+pub async fn log<R: Runtime>(app: &AppHandle<R>, mut entry: LogEntry) -> Result<()> {
+    entry.message.truncate(2000);
+    entry.source.truncate(300);
+    entry.page.truncate(300);
+    let line = format!("[{}] {} {} ({})", entry.kind, entry.message, entry.source, entry.page);
+    eprintln!("shadertoy window: {line}");
+    let path = log_path()?;
+    if let Some(dir) = path.parent() {
+        tokio::fs::create_dir_all(dir).await?;
+    }
+    let size = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
+    if size < MAX_LOG_BYTES {
+        let mut file = tokio::fs::OpenOptions::new().create(true).append(true).open(&path).await?;
+        file.write_all(format!("{line}\n").as_bytes()).await?;
+    }
+    app.emit_to("main", LOGGED, &entry)?;
     Ok(())
 }
 

@@ -2,76 +2,94 @@
 //
 // Runs inside the app's Shadertoy browser window, before the page's own scripts.
 //
+// It stays out of the page's way: it changes no built-in object (no patched XMLHttpRequest,
+// fetch or console), makes no requests of its own to Shadertoy's servers and, on pages that
+// are not a shader (sign-in, Cloudflare's check, profiles), does nothing but report errors.
+//
 // Everything that depends on how shadertoy.com builds its pages lives in the READER section
 // below. If Shadertoy changes its site and "Usar como fondo" stops finding the shader, that is
 // the part to adjust.
-//
-// This script never makes requests of its own to Shadertoy's servers: it only reads what the
-// page already loaded. Pictures are taken from the browser cache ("only-if-cached"); a picture
-// that is not there is left for the app to download or for the user to replace.
 
 (() => {
   "use strict";
 
-  if (window.__shadertoyWallpapers) return;
   const onShadertoy = /(^|\.)shadertoy\.com$/.test(location.hostname) || window.__shadertoyWallpapersTest;
   if (!onShadertoy) return;
+
+  const invoke = (cmd, args) => {
+    const ipc = window.__TAURI_INTERNALS__;
+    if (!ipc || typeof ipc.invoke !== "function") return Promise.reject(new Error("sin conexión con la app"));
+    return ipc.invoke(cmd, args);
+  };
+
+  // ---------------------------------------------------------------------------------------
+  // Errors: uncaught errors and rejected promises go to the app (its terminal, a log file and
+  // the Shadertoy tab), so a failure in this window can be read without the inspector.
+  // ---------------------------------------------------------------------------------------
+
+  let reported = 0;
+  const report = (kind, message, where) => {
+    if (reported >= 50) return;
+    reported++;
+    const entry = { kind, message: String(message).slice(0, 2000), source: String(where || "").slice(0, 300), page: location.href };
+    invoke("browser_log", { entry }).catch(() => {});
+  };
+  window.addEventListener("error", (e) => {
+    const where = e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : "";
+    const stack = e.error && e.error.stack ? `\n${e.error.stack}` : "";
+    report("error", `${e.message}${stack}`, where);
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const reason = e.reason && e.reason.stack ? `${e.reason}\n${e.reason.stack}` : e.reason;
+    report("promesa rechazada", reason, "");
+  });
 
   // ---------------------------------------------------------------------------------------
   // READER: where the shader lives on a Shadertoy page.
   // ---------------------------------------------------------------------------------------
 
-  /** Shaders seen in responses the page itself received, by id. */
-  const seen = new Map();
+  const VIEW = /^\/(?:view|embed)\/([A-Za-z0-9]{6})/;
+  if (!VIEW.test(location.pathname)) return;
 
   const looksLikeShader = (s) =>
     s && typeof s === "object" && s.info && typeof s.info.id === "string" && Array.isArray(s.renderpass);
 
-  const remember = (data) => {
-    const list = Array.isArray(data) ? data : data && data.Shader ? [data.Shader] : [data];
-    for (const s of list) if (looksLikeShader(s)) seen.set(s.info.id, s);
+  /** The page's player object, once the real page (not Cloudflare's check) has set it up.
+   *  `var` globals sit on window; a `let` one is only reachable by name, so that is tried once
+   *  more through a global lookup (skipped for good if the page's rules forbid it). */
+  let lookupAllowed = true;
+  const player = () => {
+    if (window.gShaderToy) return window.gShaderToy;
+    if (!lookupAllowed) return null;
+    try {
+      return (0, eval)("typeof gShaderToy !== 'undefined' ? gShaderToy : null");
+    } catch (_) {
+      lookupAllowed = false;
+      return null;
+    }
   };
 
-  // The view page asks its own server for the shader (POST /shadertoy) when it opens. The
-  // answer is kept as it passes by; nothing is sent and the request is left untouched.
-  const open = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-    try {
-      const target = new URL(url, location.href);
-      if (target.origin === location.origin && /\/shadertoy\/?$/.test(target.pathname)) {
-        this.addEventListener("load", () => {
-          try {
-            const body = this.responseType === "json" ? this.response
-              : this.responseType === "" || this.responseType === "text" ? JSON.parse(this.responseText)
-              : null;
-            if (body) remember(body);
-          } catch (_) {
-            // Not JSON: not a shader answer.
-          }
-        });
-      }
-    } catch (_) {
-      // A URL the page built oddly: leave it alone.
-    }
-    return open.call(this, method, url, ...rest);
-  };
+  /** Shadertoy draws the shader in this canvas; it is there before the player is ready. */
+  const looksLikeShaderPage = () => !!player() || !!document.getElementById("demogl");
 
   /** The shader the page is showing, in the API's {info, renderpass} form, or null. */
   const currentShader = () => {
-    const match = location.pathname.match(/^\/(?:view|embed)\/([A-Za-z0-9]{6})/);
-    if (!match) return null;
+    const match = location.pathname.match(VIEW);
+    const st = player();
+    if (!match || !st) return null;
     const id = match[1];
-    // The page's player object can export what it runs (it is what the editor saves).
+    const candidates = [];
+    // The player can export what it runs: it is what the editor saves.
     try {
-      const player = window.gShaderToy;
-      if (player && typeof player.exportToJSON === "function") {
-        const exported = player.exportToJSON();
-        if (looksLikeShader(exported) && exported.info.id === id) return exported;
+      if (typeof st.exportToJSON === "function") candidates.push(st.exportToJSON());
+    } catch (_) {}
+    // Or it holds the parts: the info and the effect with its passes.
+    try {
+      if (st.mInfo && st.mEffect && typeof st.mEffect.exportToJSON === "function") {
+        candidates.push({ info: st.mInfo, renderpass: st.mEffect.exportToJSON() });
       }
-    } catch (_) {
-      // Fall back to what passed by.
-    }
-    return seen.get(id) || null;
+    } catch (_) {}
+    return candidates.find((c) => looksLikeShader(c) && c.info.id === id) || null;
   };
 
   /** Picture paths the shader reads, cubemap faces included (`name_1.jpg` … `name_5.jpg`). */
@@ -104,6 +122,7 @@
     return btoa(text);
   };
 
+  // Only what the browser already downloaded for the page: never a new request.
   const cachedPicture = async (path) => {
     try {
       const response = await fetch(path, { cache: "only-if-cached", mode: "same-origin" });
@@ -111,12 +130,6 @@
     } catch (_) {
       return null;
     }
-  };
-
-  const invoke = (cmd, args) => {
-    const ipc = window.__TAURI_INTERNALS__;
-    if (!ipc || typeof ipc.invoke !== "function") return Promise.reject(new Error("sin conexión con la app"));
-    return ipc.invoke(cmd, args);
   };
 
   let button = null;
@@ -129,6 +142,7 @@
     const shader = currentShader();
     if (!shader) {
       say("No encontré el shader en esta página. Esperá a que cargue y probá de nuevo.");
+      report("aviso", "Usar como fondo: la página no expone el shader (¿cambió Shadertoy?)", "");
       setTimeout(() => say("Usar como fondo"), 4000);
       return;
     }
@@ -143,19 +157,15 @@
       say("Listo: seguí en la app");
     } catch (e) {
       say(`No se pudo: ${e}`);
+      report("error", `Usar como fondo: ${e}`, "");
     }
     setTimeout(() => say("Usar como fondo"), 4000);
   };
 
+  // The button shows up only on the real shader page, never on Cloudflare's check.
   const place = () => {
-    const onView = /^\/(?:view|embed)\/[A-Za-z0-9]{6}/.test(location.pathname);
-    if (button) {
-      button.style.display = onView ? "" : "none";
-      return;
-    }
-    if (!onView || !document.body) return;
+    if (button || !document.body || !looksLikeShaderPage()) return;
     button = document.createElement("button");
-    button.id = "shadertoy-wallpapers-use";
     button.type = "button";
     button.style.cssText = [
       "position:fixed", "right:16px", "bottom:16px", "z-index:2147483647",
@@ -163,14 +173,11 @@
       "background:#3d5afe", "color:#fff", "font:600 14px system-ui,sans-serif",
       "box-shadow:0 4px 16px rgba(0,0,0,.4)",
     ].join(";");
+    button.dataset.shadertoyWallpapers = "use";
     button.addEventListener("click", send);
     say("Usar como fondo");
     document.body.appendChild(button);
+    clearInterval(timer);
   };
-
-  window.__shadertoyWallpapers = { currentShader, mediaPaths };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", place);
-  else place();
-  // Shadertoy can change pages without a full load.
-  setInterval(place, 1000);
+  const timer = setInterval(place, 1000);
 })();

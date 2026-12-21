@@ -1,7 +1,7 @@
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
-import type { CachedShader, Input, Shader } from "./api";
+import type { BrowserLog, CachedShader, Input, Shader } from "./api";
 import PasteForm from "./paste";
 import { Preview } from "./preview";
 
@@ -22,6 +22,8 @@ export default function App() {
   const [selected, setSelected] = createSignal<Shader | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [status, setStatus] = createSignal("");
+  /** Errors from the Shadertoy window, newest first. */
+  const [browserLog, setBrowserLog] = createSignal<BrowserLog[]>([]);
 
   let canvas!: HTMLCanvasElement;
   let preview: Preview | null = null;
@@ -36,7 +38,13 @@ export default function App() {
       setTab("shadertoy");
       bring(event.payload);
     });
-    onCleanup(unlisten);
+    const unlistenLog = await listen<BrowserLog>(api.LOGGED, (event) => {
+      setBrowserLog((list) => [event.payload, ...list].slice(0, 30));
+    });
+    onCleanup(() => {
+      unlisten();
+      unlistenLog();
+    });
   });
   onCleanup(() => preview?.dispose());
 
@@ -200,7 +208,27 @@ export default function App() {
                 aparece acá con su vista previa, listo para guardar.
               </p>
               <p class="muted">Si Shadertoy pide verificar que sos una persona, resolvelo en esa ventana como en cualquier navegador.</p>
-              <button onClick={() => run(api.openBrowser)}>Abrir Shadertoy</button>
+              <div class="actions">
+                <button onClick={() => run(api.openBrowser)}>Abrir Shadertoy</button>
+                <button onClick={() => run(api.browserDevtools)} title="Consola y red de la ventana de Shadertoy">
+                  Abrir inspector
+                </button>
+              </div>
+              <Show when={browserLog().length > 0}>
+                <details class="browser-log" open>
+                  <summary>Errores de la ventana de Shadertoy ({browserLog().length})</summary>
+                  <p class="muted">También quedan en ~/.local/share/shadertoy-wallpapers/browser.log.</p>
+                  <For each={browserLog()}>
+                    {(entry) => (
+                      <pre>
+                        [{entry.kind}] {entry.message}
+                        {entry.source ? `\n${entry.source}` : ""}
+                        {entry.page ? `\n${entry.page}` : ""}
+                      </pre>
+                    )}
+                  </For>
+                </details>
+              </Show>
             </div>
             {shaderList(imported, "Todavía no trajiste ningún shader.")}
           </Show>

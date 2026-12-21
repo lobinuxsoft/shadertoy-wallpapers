@@ -1,10 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "shadertoy-browser",
-  "description": "The Shadertoy window: shadertoy.com pages may only hand a shader to the app (browser_import), which the main window then shows for the user to save or not.",
-  "windows": ["shadertoy"],
+  "description": "The Shadertoy window: shadertoy.com pages may only hand a shader to the app (browser_import, which the main window then shows for the user to save or not) and report their errors (browser_log).",
+  "windows": [
+    "shadertoy"
+  ],
   "remote": {
-    "urls": ["https://www.shadertoy.com/*", "https://shadertoy.com/*"]
+    "urls": [
+      "https://www.shadertoy.com/*",
+      "https://shadertoy.com/*"
+    ]
   },
-  "permissions": ["allow-browser-import"]
+  "permissions": [
+    "allow-browser-import",
+    "allow-browser-log"
+  ]
 }

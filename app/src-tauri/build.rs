@@ -6,6 +6,8 @@ const COMMANDS: &[&str] = &[
     "import_json",
     "open_browser",
     "browser_import",
+    "browser_log",
+    "browser_devtools",
     "add_picture",
     "add_cubemap",
     "media",
