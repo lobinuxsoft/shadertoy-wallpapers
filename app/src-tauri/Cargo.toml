@@ -26,6 +26,9 @@ zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
 keyring = "4.2.0"
 dirs = "7.0.0"
 
+[dev-dependencies]
+tokio = { version = "1.55.0", features = ["macros", "rt"] }
+
 [lints.rust]
 unsafe_code = "forbid"
 

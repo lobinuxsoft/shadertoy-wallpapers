@@ -10,7 +10,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.FormLayout {
     id: page
 
-    property string cfg_ShaderPath
+    property string cfg_ShaderScene
     property string cfg_ShaderId
     property string cfg_ShaderName
     property string cfg_ShaderAuthor
@@ -21,7 +21,7 @@ Kirigami.FormLayout {
     QQC2.Label {
         Kirigami.FormData.label: i18n("Shader:")
         textFormat: Text.PlainText
-        text: page.cfg_ShaderPath.length > 0
+        text: page.cfg_ShaderScene.length > 0
             ? i18n("«%1» por %2", page.cfg_ShaderName, page.cfg_ShaderAuthor)
             : i18n("Ninguno. Elegilo desde la app Shadertoy Wallpapers.")
     }

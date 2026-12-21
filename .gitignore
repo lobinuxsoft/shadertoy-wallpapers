@@ -10,3 +10,4 @@ app/dist/
 *.qsb
 
 .DS_Store
+app/tests/preview/dist/

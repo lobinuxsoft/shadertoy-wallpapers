@@ -23,8 +23,11 @@ pub fn locate() -> Option<PathBuf> {
 
 pub async fn compile(source: &Path, output: &Path) -> Result<()> {
     let qsb = locate().ok_or(Error::QsbMissing)?;
+    // Not `--qt6`: it also targets GLSL 100 es / 120, which reject what Shadertoy code uses all
+    // the time (uint, bit operations, texelFetch). SPIR-V (Vulkan) is always generated; 330 and
+    // 300 es cover Qt's OpenGL and OpenGL ES back ends, the only others Plasma runs on Linux.
     let result = Command::new(qsb)
-        .arg("--qt6")
+        .args(["--glsl", "300 es,330"])
         .arg("-o")
         .arg(output)
         .arg(source)

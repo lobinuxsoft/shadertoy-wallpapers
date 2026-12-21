@@ -1,6 +1,6 @@
 //! Sets the wallpaper on every Plasma desktop through the shell's scripting D-Bus API.
 
-use crate::cache::Entry;
+use crate::cache::{self, Entry};
 use crate::error::Result;
 
 /// Must match `KPlugin.Id` in `plasma/package/metadata.json`.
@@ -16,16 +16,18 @@ trait PlasmaShell {
 }
 
 pub async fn apply(entry: &Entry) -> Result<()> {
+    let scene = cache::scene_json(entry).await?;
     let connection = zbus::Connection::session().await?;
     let shell = PlasmaShellProxy::new(&connection).await?;
-    shell.evaluate_script(&script(entry)?).await?;
+    shell.evaluate_script(&script(entry, &scene)?).await?;
     Ok(())
 }
 
 /// Values travel as a JSON literal so names and authors cannot break out of the script.
-fn script(entry: &Entry) -> Result<String> {
+/// The plugin gets the whole scene as text: QML may not read local files on its own.
+fn script(entry: &Entry, scene: &str) -> Result<String> {
     let config = serde_json::to_string(&serde_json::json!({
-        "ShaderPath": entry.qsb_path,
+        "ShaderScene": scene,
         "ShaderId": entry.id,
         "ShaderName": entry.name,
         "ShaderAuthor": entry.author,

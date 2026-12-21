@@ -6,16 +6,30 @@ import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 
+import "scene"
+
 WallpaperItem {
     id: root
 
-    readonly property string shaderPath: configuration.ShaderPath
+    readonly property string sceneText: configuration.ShaderScene
     readonly property string shaderName: configuration.ShaderName
     readonly property string shaderAuthor: configuration.ShaderAuthor
     readonly property string shaderId: configuration.ShaderId
     readonly property int fpsLimit: Math.max(1, configuration.FpsLimit)
-    readonly property bool shaderReady: shader.status !== ShaderEffect.Error
-    readonly property bool running: shaderReady && visible && !windows.shouldPause
+    // Without a chosen shader the bundled one plays, so the plugin works before the app is used.
+    readonly property var description: {
+        if (sceneText.length === 0)
+            return { "passes": [{ "kind": "image", "qsb": Qt.resolvedUrl("../shaders/default.frag.qsb").toString(), "inputs": [] }] };
+        try {
+            return JSON.parse(sceneText);
+        } catch (e) {
+            return null;
+        }
+    }
+    readonly property bool running: description !== null && !scene.failed && visible && !windows.shouldPause
+    // The pointer is copied into the scene once per tick: changing a uniform redraws every
+    // buffer, so moving the mouse would otherwise run them faster than the FPS limit.
+    property vector4d mouse: Qt.vector4d(0, 0, 0, 0)
 
     WindowWatcher {
         id: windows
@@ -29,24 +43,18 @@ WallpaperItem {
         color: "black"
     }
 
-    ShaderEffect {
-        id: shader
-
-        // Names match the uniform block emitted by the app's GLSL adapter.
-        property real iTime: 0
-        property real iTimeDelta: 0
-        property int iFrame: 0
-        property vector3d iResolution: Qt.vector3d(width * Screen.devicePixelRatio,
-                                                   height * Screen.devicePixelRatio, 1)
-        property vector4d iMouse: Qt.vector4d(0, 0, 0, 0)
-        property vector4d iDate: Qt.vector4d(0, 0, 0, 0)
-
+    ShadertoyScene {
+        id: scene
         anchors.fill: parent
-        // Without a chosen shader the bundled one plays, so the plugin works before the app is used.
-        fragmentShader: root.shaderPath.length > 0
-            ? "file://" + encodeURI(root.shaderPath)
-            : Qt.resolvedUrl("../shaders/default.frag.qsb")
-        blending: false
+        description: root.description
+        pixelRatio: Screen.devicePixelRatio
+        iFrameRate: root.fpsLimit
+        // A new shader starts from frame 0, as on Shadertoy; buffers are created anew with it.
+        onDescriptionChanged: {
+            iTime = 0;
+            iFrame = 0;
+            clock.last = 0;
+        }
     }
 
     Timer {
@@ -64,12 +72,13 @@ WallpaperItem {
             const dt = last > 0 ? (now - last) / 1000 : 0;
             last = now;
             const d = new Date(now);
-            shader.iTimeDelta = dt;
-            shader.iTime += dt;
-            shader.iFrame += 1;
-            shader.iDate = Qt.vector4d(d.getFullYear(), d.getMonth(), d.getDate(),
-                                       d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()
-                                       + d.getMilliseconds() / 1000);
+            scene.iMouse = root.mouse;
+            scene.iTimeDelta = dt;
+            scene.iTime += dt;
+            scene.iFrame += 1;
+            scene.iDate = Qt.vector4d(d.getFullYear(), d.getMonth(), d.getDate(),
+                                      d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()
+                                      + d.getMilliseconds() / 1000);
         }
     }
 
@@ -80,9 +89,9 @@ WallpaperItem {
             const dpr = Screen.devicePixelRatio;
             const p = point.position;
             const held = tap.pressed;
-            shader.iMouse = Qt.vector4d(p.x * dpr, (root.height - p.y) * dpr,
-                                        held ? shader.iMouse.z : -Math.abs(shader.iMouse.z),
-                                        held ? shader.iMouse.w : -Math.abs(shader.iMouse.w));
+            root.mouse = Qt.vector4d(p.x * dpr, (root.height - p.y) * dpr,
+                                     held ? root.mouse.z : -Math.abs(root.mouse.z),
+                                     held ? root.mouse.w : -Math.abs(root.mouse.w));
         }
     }
 
@@ -96,25 +105,28 @@ WallpaperItem {
             const dpr = Screen.devicePixelRatio;
             const x = point.position.x * dpr;
             const y = (root.height - point.position.y) * dpr;
-            shader.iMouse = Qt.vector4d(x, y, x, y);
+            root.mouse = Qt.vector4d(x, y, x, y);
         }
     }
 
     Text {
         anchors.centerIn: parent
-        visible: shader.status === ShaderEffect.Error
+        visible: root.description === null || scene.failed
         width: parent.width * 0.6
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: "white"
-        text: i18n("No se pudo cargar el shader:\n%1", shader.log)
+        textFormat: Text.PlainText
+        text: root.description === null
+            ? i18n("La configuración del shader está dañada. Volvé a elegirlo desde la app.")
+            : i18n("No se pudo cargar el shader:\n%1", scene.log)
     }
 
     AuthorBadge {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Kirigami.Units.largeSpacing * 2
-        visible: root.shaderPath.length > 0
+        visible: root.sceneText.length > 0
         shaderName: root.shaderName
         shaderAuthor: root.shaderAuthor
         shaderId: root.shaderId
