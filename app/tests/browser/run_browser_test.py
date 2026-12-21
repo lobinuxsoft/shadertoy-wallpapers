@@ -10,7 +10,8 @@ Pages:
   /signin       a page that throws: no button there, but the error reaches the app
 
 This proves the script against our idea of the page, not against shadertoy.com itself.
-Usage: run_browser_test.py   (under xvfb-run when there is no display)
+It also runs the bookmark from src/bookmarklet.ts on the shader pages and checks the file it saves.
+Usage: run_browser_test.py [where to keep the bookmark's file]   (under xvfb-run without a display)
 """
 
 import http.server
@@ -29,6 +30,9 @@ from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 app = pathlib.Path(__file__).resolve().parents[2]
 fixtures = app / "src-tauri" / "tests" / "fixtures"
 script = (app / "src-tauri" / "src" / "browser" / "inject.js").read_text()
+# The bookmark's code, as the template literal in src/bookmarklet.ts spells it.
+_ts = (app / "src" / "bookmarklet.ts").read_text()
+bookmarklet = _ts.split("const SOURCE = `", 1)[1].split("`;", 1)[0].replace("\\\\", "\\")
 
 # The fixtures in the site's own JSON shape (`type`, `filepath`).
 def site(name):
@@ -66,6 +70,7 @@ setTimeout(() => { document.title = "LOADED"; null.boom(); }, 1500);
 }
 
 calls = []
+downloads = []
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -94,6 +99,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/call":
             calls.append(json.loads(body))
             self.send(b"{}", "application/json")
+        elif self.path == "/download":
+            downloads.append(json.loads(body))
+            self.send(b"{}", "application/json")
         else:
             self.send_error(404)
 
@@ -110,6 +118,13 @@ window.__TAURI_INTERNALS__ = { invoke: async (cmd, args) => {
   if (cmd === "browser_import") document.title = "SENT";
   return "ok";
 } };
+// Catches the bookmark's download and hands the file to the test server instead.
+HTMLAnchorElement.prototype.click = async function () {
+  if (!this.download) return;
+  const text = await (await fetch(this.href)).text();
+  await fetch("/download", { method: "POST", body: JSON.stringify({ name: this.download, text, at: location.pathname }) });
+  document.title = "DOWNLOADED";
+};
 """
 
 manager = WebKit2.UserContentManager()
@@ -123,14 +138,21 @@ window.add(view)
 window.show_all()
 
 queue = ["/view/tstMPS", "/view/tstONE", "/signin"]
+bookmark_queue = ["/view/tstMPS", "/view/tstONE"]
 buttons = {}
+phase = {"bookmark": False}
 
 
 def next_page():
-    if not queue:
-        GLib.timeout_add(500, Gtk.main_quit)
+    if queue:
+        view.load_uri(base + queue.pop(0))
         return
-    view.load_uri(base + queue.pop(0))
+    # Second round: the bookmark, run on the same shader pages.
+    phase["bookmark"] = True
+    if bookmark_queue:
+        view.load_uri(base + bookmark_queue.pop(0))
+        return
+    GLib.timeout_add(500, Gtk.main_quit)
 
 
 def clicked(view, result, path):
@@ -143,7 +165,11 @@ def clicked(view, result, path):
 def on_title(view, _param):
     title = view.get_title() or ""
     path = view.get_uri()[len(base):]
-    if title == "LOADED":
+    if title == "LOADED" and phase["bookmark"]:
+        view.evaluate_javascript(bookmarklet, -1, None, None, None, None, None)
+    elif title == "DOWNLOADED":
+        next_page()
+    elif title == "LOADED":
         js = "(() => { const b = document.querySelector('[data-shadertoy-wallpapers]'); if (b) b.click(); return !!b; })()"
         view.evaluate_javascript(js, -1, None, None, None, clicked, path)
     elif title == "SENT":
@@ -151,7 +177,7 @@ def on_title(view, _param):
 
 
 def timeout():
-    print("timed out")
+    print("timed out", calls[-3:], downloads)
     Gtk.main_quit()
 
 
@@ -183,7 +209,23 @@ if not any(l["at"] == "/signin" and "boom" in l["args"]["entry"]["message"] for 
 if any(l["at"] != "/signin" for l in logs):
     failures.append(f"errors reported on pages that had none: {logs}")
 
+saved = {d["at"]: d for d in downloads}
+mps_file = saved.get("/view/tstMPS")
+if not mps_file or mps_file["name"] != "tstMPS.shadertoy-wallpapers.json":
+    failures.append(f"bookmark: no file from the exportToJSON page ({list(saved)})")
+else:
+    content = json.loads(mps_file["text"])
+    if content.get("shadertoyWallpapers") != 1 or content["shader"]["info"]["id"] != "tstMPS" or len(content["media"]) != 7:
+        failures.append("bookmark: file from the exportToJSON page is incomplete")
+    out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+    if out:
+        out.write_text(mps_file["text"])
+one_file = saved.get("/view/tstONE")
+if not one_file or json.loads(one_file["text"])["shader"]["info"]["id"] != "tstONE":
+    failures.append("bookmark: no file from the let-global page")
+
 if failures:
     print("\n".join(failures))
     sys.exit(1)
-print("ok: shader found both ways with its 7 cached pictures; no button on other pages; page errors reach the app")
+print("ok: window button and bookmark both find the shader both ways, with its 7 pictures; "
+      "no button on other pages; page errors reach the app")

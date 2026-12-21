@@ -15,8 +15,7 @@ use crate::shadertoy::{self, SITE};
 const MAX_BYTES: usize = 32 * 1024 * 1024;
 
 fn root() -> Result<PathBuf> {
-    let data = dirs::data_dir().ok_or(Error::NoDataDir)?;
-    Ok(data.join("shadertoy-wallpapers").join("media"))
+    Ok(crate::paths::data_root()?.join("media"))
 }
 
 /// Local file for a media path: `/media/a/<hash>.png` keeps its name, a picture the user

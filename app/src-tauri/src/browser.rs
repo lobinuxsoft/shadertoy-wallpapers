@@ -70,8 +70,7 @@ pub struct LogEntry {
 }
 
 fn log_path() -> Result<std::path::PathBuf> {
-    let data = dirs::data_dir().ok_or(Error::NoDataDir)?;
-    Ok(data.join("shadertoy-wallpapers").join("browser.log"))
+    Ok(crate::paths::data_root()?.join("browser.log"))
 }
 
 /// An error from a shadertoy.com page: printed to the terminal, appended to `browser.log` in
@@ -104,12 +103,14 @@ pub struct PageShader {
     media: HashMap<String, String>,
 }
 
-/// Runs only for pages on shadertoy.com (see `capabilities/shadertoy-browser.json`).
-pub async fn import<R: Runtime>(app: &AppHandle<R>, page: PageShader) -> Result<String> {
+/// A shader read from a Shadertoy page, by this window's button or by the bookmark in the
+/// user's own browser (which saves the same `{shader, media}` to a file). The pictures the page
+/// already had go to the media cache, so the app does not have to download them.
+pub async fn page_shader(page: PageShader) -> Result<shadertoy::Shader> {
     let shader = shadertoy::parse_page_shader(page.shader)?;
     let wanted = shader.program.media();
     for (path, data) in &page.media {
-        // Only pictures this shader reads; anything else the page sends is ignored.
+        // Only pictures this shader reads; anything else is ignored.
         if !wanted.contains(&path.as_str()) {
             continue;
         }
@@ -118,6 +119,12 @@ pub async fn import<R: Runtime>(app: &AppHandle<R>, page: PageShader) -> Result<
             let _ = media::seed(path, &bytes).await;
         }
     }
+    Ok(shader)
+}
+
+/// Runs only for pages on shadertoy.com (see `capabilities/shadertoy-browser.json`).
+pub async fn import<R: Runtime>(app: &AppHandle<R>, page: PageShader) -> Result<String> {
+    let shader = page_shader(page).await?;
     let name = shader.name.clone();
     app.emit_to("main", IMPORTED, &shader)?;
     if let Some(main) = app.get_webview_window("main") {

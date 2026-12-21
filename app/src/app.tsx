@@ -2,6 +2,7 @@ import { createResource, createSignal, For, onCleanup, onMount, Show } from "sol
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
 import type { BrowserLog, CachedShader, Input, Shader } from "./api";
+import { BOOKMARKLET } from "./bookmarklet";
 import PasteForm from "./paste";
 import { Preview } from "./preview";
 
@@ -101,6 +102,12 @@ export default function App() {
     run(async () => {
       await api.applyWallpaper(entry.id);
       setStatus(`«${entry.name}» de ${entry.author} ya es tu fondo.`);
+    });
+
+  const copyBookmarklet = () =>
+    run(async () => {
+      await navigator.clipboard.writeText(BOOKMARKLET);
+      setStatus("Marcador copiado: pegalo como dirección de un marcador nuevo.");
     });
 
   const importFile = (files: FileList | null) =>
@@ -203,11 +210,31 @@ export default function App() {
         <section class="list">
           <Show when={tab() === "shadertoy"}>
             <div class="intro">
+              <h3>Desde tu navegador</h3>
               <p>
-                Abrí Shadertoy en una ventana de la app, entrá al shader que te guste y tocá <b>Usar como fondo</b>:
-                aparece acá con su vista previa, listo para guardar.
+                Arrastrá este enlace a la barra de marcadores de tu navegador:{" "}
+                <a class="bookmarklet" href={BOOKMARKLET} onClick={(e) => e.preventDefault()} draggable="true">
+                  Shadertoy → fondo
+                </a>
               </p>
-              <p class="muted">Si Shadertoy pide verificar que sos una persona, resolvelo en esa ventana como en cualquier navegador.</p>
+              <p class="muted">
+                Si no se deja arrastrar, tocá Copiar y creá un marcador a mano con eso como dirección.
+              </p>
+              <div class="actions">
+                <button onClick={copyBookmarklet}>Copiar marcador</button>
+              </div>
+              <p>
+                Después, en la página de un shader de shadertoy.com, tocá el marcador: baja un archivo{" "}
+                <code>.shadertoy-wallpapers.json</code>. Cargalo acá y aparece con su vista previa.
+              </p>
+              <input type="file" accept=".json,application/json" onChange={(e) => importFile(e.currentTarget.files)} />
+            </div>
+            <div class="intro">
+              <h3>Ventana de Shadertoy en la app</h3>
+              <p class="muted">
+                Shadertoy puede rechazar esta ventana (errores 403 al cargar un shader o al entrar a tu cuenta). Si te pasa,
+                usá el marcador de arriba.
+              </p>
               <div class="actions">
                 <button onClick={() => run(api.openBrowser)}>Abrir Shadertoy</button>
                 <button onClick={() => run(api.browserDevtools)} title="Consola y red de la ventana de Shadertoy">

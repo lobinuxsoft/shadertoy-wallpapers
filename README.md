@@ -38,8 +38,13 @@ mismo) se comporta igual.
 
 ## Cómo traer un shader
 
-No hace falta API key. La app tiene cuatro caminos:
+No hace falta API key. La app tiene cinco caminos:
 
+- **Marcador en tu navegador** (pestaña *Shadertoy*, recomendado): arrastrás el enlace
+  *Shadertoy → fondo* a la barra de marcadores. En la página de un shader en shadertoy.com lo
+  tocás y baja `<id>.shadertoy-wallpapers.json` con el shader que la página ya cargó y sus
+  imágenes; lo cargás en la app. Corre en tu navegador de siempre, así que Shadertoy funciona
+  como siempre. El código está en `app/src/bookmarklet.ts`.
 - **Shadertoy dentro de la app** (pestaña *Shadertoy* → *Abrir Shadertoy*): una ventana con
   shadertoy.com donde navegás como siempre. En la página de un shader aparece el botón **Usar como
   fondo**: toma el shader que la página ya cargó (pasadas, código, canales, nombre y autor) y lo
@@ -129,7 +134,7 @@ cd app && npm run tauri build
 cd app/src-tauri && cargo test            # conversión y qsb (si está instalado)
 plasma/tests/run_scene_test.sh            # escena del plugin con Qt, fuera de Plasma
 app/tests/preview/run.sh                  # vista previa WebGL en WebKitGTK
-app/tests/browser/run.sh                  # botón "Usar como fondo" contra un Shadertoy falso
+app/tests/browser/run.sh                  # botón de la ventana y marcador, contra un Shadertoy falso
 ```
 
 `cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a

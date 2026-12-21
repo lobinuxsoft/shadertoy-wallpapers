@@ -5,6 +5,7 @@ mod convert;
 mod description;
 mod error;
 mod media;
+mod paths;
 mod plasma;
 mod qsb;
 mod shadertoy;
@@ -39,9 +40,15 @@ async fn save_shader(http: State<'_, Http>, shader: shadertoy::Shader) -> Result
     cache::store(&http.0, &shader).await
 }
 
-/// Shaders from JSON text: the profile's export, an API answer or what the paste form builds.
+/// Shaders from JSON text: the file the bookmark saves from the user's browser, the profile's
+/// export, an API answer or what the paste form builds.
 #[tauri::command]
-fn import_json(text: String) -> Result<Vec<shadertoy::Shader>> {
+async fn import_json(text: String) -> Result<Vec<shadertoy::Shader>> {
+    let value: serde_json::Value = serde_json::from_str(&text)?;
+    if value.get("shadertoyWallpapers").is_some() {
+        let page: browser::PageShader = serde_json::from_value(value)?;
+        return Ok(vec![browser::page_shader(page).await?]);
+    }
     shadertoy::parse_json(&text)
 }
 
@@ -207,5 +214,39 @@ mod acl_tests {
         let denied = get_ipc_response(&browser, request("browser_import", "https://evil.example/view/tstONE", page));
         assert!(denied.is_err(), "{denied:?}");
         eprintln!("denied as expected: {}", denied.unwrap_err());
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod import_tests {
+    use base64::Engine as _;
+
+    /// The file the bookmark saves (see app/tests/browser): the shader in the site's format,
+    /// plus its pictures, which must end up in the media cache.
+    #[tokio::test]
+    async fn bookmark_file_imports_with_its_pictures() {
+        let data = std::env::temp_dir().join(format!("stw-import-{}", std::process::id()));
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = Some(data.clone()));
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let api = std::fs::read_to_string(fixtures.join("multipass.json")).unwrap();
+        let site = api.replace("\"ctype\"", "\"type\"").replace("\"src\"", "\"filepath\"");
+        let shader: serde_json::Value = serde_json::from_str::<serde_json::Value>(&site).unwrap()["Shader"].clone();
+        let texture = std::fs::read(fixtures.join("media/fixturetexture.png")).unwrap();
+        let file = serde_json::json!({
+            "shadertoyWallpapers": 1,
+            "shader": shader,
+            "media": {
+                "/media/a/fixturetexture.png": base64::engine::general_purpose::STANDARD.encode(&texture),
+                "/media/a/not-this-shaders.png": base64::engine::general_purpose::STANDARD.encode(&texture),
+            },
+        });
+        let shaders = super::import_json(file.to_string()).await.unwrap();
+        assert_eq!(shaders.len(), 1);
+        assert_eq!(shaders[0].id, "tstMPS");
+        let media = data.join("media");
+        assert_eq!(std::fs::read(media.join("fixturetexture.png")).unwrap(), texture);
+        assert!(!media.join("not-this-shaders.png").exists(), "pictures the shader does not read are ignored");
+        let _ = std::fs::remove_dir_all(&data);
     }
 }

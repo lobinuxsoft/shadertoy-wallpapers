@@ -31,8 +31,7 @@ pub struct Entry {
 }
 
 fn root() -> Result<PathBuf> {
-    let data = dirs::data_dir().ok_or(Error::NoDataDir)?;
-    Ok(data.join("shadertoy-wallpapers").join("shaders"))
+    Ok(crate::paths::data_root()?.join("shaders"))
 }
 
 /// File stem for a pass: `image`, `bufferA` … `bufferD`.
