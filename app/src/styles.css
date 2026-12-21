@@ -26,3 +26,6 @@ main { display: grid; grid-template-columns: minmax(16rem, 1fr) 2fr; min-height:
 .api-key, .warning { margin: 0.8rem 1rem; }
 .warning { color: #ffb74d; }
 footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem; color: #b8bac2; }
+.tags { margin: 0.2rem 0 0; font-size: 0.8rem; color: #8a8d96; }
+.tags .warning { margin: 0; }
+.card.unsupported { opacity: 0.6; }

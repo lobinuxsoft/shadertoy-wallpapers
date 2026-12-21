@@ -27,6 +27,9 @@ WallpaperItem {
         }
     }
     readonly property bool running: description !== null && !scene.failed && visible && !windows.shouldPause
+    // The pointer is copied into the scene once per tick: changing a uniform redraws every
+    // buffer, so moving the mouse would otherwise run them faster than the FPS limit.
+    property vector4d mouse: Qt.vector4d(0, 0, 0, 0)
 
     WindowWatcher {
         id: windows
@@ -69,6 +72,7 @@ WallpaperItem {
             const dt = last > 0 ? (now - last) / 1000 : 0;
             last = now;
             const d = new Date(now);
+            scene.iMouse = root.mouse;
             scene.iTimeDelta = dt;
             scene.iTime += dt;
             scene.iFrame += 1;
@@ -85,9 +89,9 @@ WallpaperItem {
             const dpr = Screen.devicePixelRatio;
             const p = point.position;
             const held = tap.pressed;
-            scene.iMouse = Qt.vector4d(p.x * dpr, (root.height - p.y) * dpr,
-                                       held ? scene.iMouse.z : -Math.abs(scene.iMouse.z),
-                                       held ? scene.iMouse.w : -Math.abs(scene.iMouse.w));
+            root.mouse = Qt.vector4d(p.x * dpr, (root.height - p.y) * dpr,
+                                     held ? root.mouse.z : -Math.abs(root.mouse.z),
+                                     held ? root.mouse.w : -Math.abs(root.mouse.w));
         }
     }
 
@@ -101,7 +105,7 @@ WallpaperItem {
             const dpr = Screen.devicePixelRatio;
             const x = point.position.x * dpr;
             const y = (root.height - point.position.y) * dpr;
-            scene.iMouse = Qt.vector4d(x, y, x, y);
+            root.mouse = Qt.vector4d(x, y, x, y);
         }
     }
 

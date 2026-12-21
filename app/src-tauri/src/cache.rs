@@ -182,6 +182,8 @@ mod tests {
             .unwrap_or_else(|e| panic!("{name}: {e}"));
             assert!(scene.passes.iter().all(|p| p.code.is_empty() && p.qsb.is_some()));
             fs::write(dir.join("scene.json"), serde_json::to_vec_pretty(&scene).unwrap()).await.unwrap();
+            // The app's own copy, for the WebGL preview test in app/tests/preview/.
+            fs::write(dir.join("program.json"), serde_json::to_vec_pretty(&shader.program).unwrap()).await.unwrap();
         }
     }
 }

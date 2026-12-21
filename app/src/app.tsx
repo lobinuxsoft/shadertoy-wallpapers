@@ -46,12 +46,19 @@ export default function App() {
       const page = await api.searchShaders(query(), offset, PAGE);
       setFrom(offset);
       setResults(page);
-      if (page.length === 0) setStatus("No hay shaders de una pasada en esta página.");
+      if (page.length === 0) setStatus("No hay más resultados.");
     });
 
-  const select = (shader: Shader) => {
+  const select = async (shader: Shader) => {
     setSelected(shader);
-    const log = preview?.load(shader.code);
+    setStatus("");
+    if (shader.unsupported) {
+      preview?.clear();
+      setStatus(`«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.`);
+      return;
+    }
+    const log = await preview?.load(shader.program, api.media);
+    if (selected()?.id !== shader.id) return;
     setStatus(log ? `La vista previa no compila: ${log}` : "");
   };
 
@@ -109,9 +116,18 @@ export default function App() {
           }>
             <For each={results()}>
               {(shader) => (
-                <article class="card" classList={{ selected: selected()?.id === shader.id }} onClick={() => select(shader)}>
+                <article
+                  class="card"
+                  classList={{ selected: selected()?.id === shader.id, unsupported: !!shader.unsupported }}
+                  onClick={() => select(shader)}
+                >
                   <h3>{shader.name}</h3>
                   <p class="author">por {shader.author}</p>
+                  <p class="tags">
+                    <Show when={shader.unsupported} fallback={<span>{passSummary(shader)}</span>}>
+                      <span class="warning">No disponible: {shader.unsupported}</span>
+                    </Show>
+                  </p>
                 </article>
               )}
             </For>
@@ -135,8 +151,12 @@ export default function App() {
                 </p>
                 <p class="description">{shader().description}</p>
                 <div class="actions">
-                  <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>Guardar</button>
-                  <button disabled={busy() || !qsbOk()} onClick={() => save(true)}>Guardar y usar de fondo</button>
+                  <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
+                    Guardar
+                  </button>
+                  <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(true)}>
+                    Guardar y usar de fondo
+                  </button>
                 </div>
               </div>
             )}
@@ -147,6 +167,16 @@ export default function App() {
       <footer classList={{ busy: busy() }}>{busy() ? "Trabajando…" : status()}</footer>
     </div>
   );
+}
+
+/** "1 pasada", "3 pasadas · texturas" … so complex shaders are visible at a glance. */
+function passSummary(shader: Shader) {
+  const passes = shader.program.passes.length;
+  const inputs = shader.program.passes.flatMap((p) => p.inputs);
+  const parts = [passes === 1 ? "1 pasada" : `${passes} pasadas`];
+  if (inputs.some((i) => i.kind === "texture")) parts.push("texturas");
+  if (inputs.some((i) => i.kind === "cubemap")) parts.push("cubemap");
+  return parts.join(" · ");
 }
 
 function ApiKeyForm(props: { onSaved: () => void }) {
