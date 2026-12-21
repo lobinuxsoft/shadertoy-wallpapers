@@ -1,0 +1,141 @@
+{
+ "Shader": {
+  "ver": "0.1",
+  "info": {
+   "id": "tstMPS",
+   "name": "Test tstMPS",
+   "username": "tester",
+   "description": "fixture"
+  },
+  "renderpass": [
+   {
+    "inputs": [],
+    "outputs": [],
+    "code": "// Shared by every pass.\nconst float SCALE = 100.0;\nfloat fixtureCount(float previous) { return previous + 1.0; }\n",
+    "name": "Common",
+    "description": "",
+    "type": "common"
+   },
+   {
+    "inputs": [
+     {
+      "id": 258,
+      "src": "/media/previz/buffer01.png",
+      "ctype": "buffer",
+      "channel": 0,
+      "sampler": {
+       "filter": "nearest",
+       "wrap": "clamp",
+       "vflip": "true",
+       "srgb": "false",
+       "internal": "byte"
+      },
+      "published": 1
+     },
+     {
+      "id": 16,
+      "src": "/media/a/fixturetexture.png",
+      "ctype": "texture",
+      "channel": 1,
+      "sampler": {
+       "filter": "mipmap",
+       "wrap": "repeat",
+       "vflip": "true",
+       "srgb": "false",
+       "internal": "byte"
+      },
+      "published": 1
+     },
+     {
+      "id": 26,
+      "src": "/media/a/fixturecube.png",
+      "ctype": "cubemap",
+      "channel": 2,
+      "sampler": {
+       "filter": "linear",
+       "wrap": "clamp",
+       "vflip": "false",
+       "srgb": "false",
+       "internal": "byte"
+      },
+      "published": 1
+     }
+    ],
+    "outputs": [
+     {
+      "id": 37,
+      "channel": 0
+     }
+    ],
+    "code": "// Four strips: buffer check, 2D texture, cubemap faces, constant reference.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    vec2 uv = fragCoord / iResolution.xy;\n    if (uv.x < 0.25) {\n        vec4 b = texture(iChannel0, uv);\n        fragColor = vec4(b.r / SCALE, b.g, b.b, 1.0);\n    } else if (uv.x < 0.5) {\n        vec2 t = vec2((uv.x - 0.25) * 4.0, uv.y);\n        fragColor = vec4(texture(iChannel1, t).rgb, 1.0);\n    } else if (uv.x < 0.75) {\n        int face = int((uv.x - 0.5) * 24.0);\n        float up = uv.y * 2.0 - 1.0;\n        vec3 dirs[6] = vec3[6](vec3(1.0, up, 0.0), vec3(-1.0, up, 0.0), vec3(0.0, 1.0, 0.0),\n                               vec3(0.0, -1.0, 0.0), vec3(0.0, up, 1.0), vec3(0.0, up, -1.0));\n        fragColor = vec4(texture(iChannel2, dirs[clamp(face, 0, 5)]).rgb, 1.0);\n    } else {\n        fragColor = vec4(iChannelResolution[1].x / 1000.0, float(iFrame > 0), 0.5, 1.0);\n    }\n}\n",
+    "name": "Image",
+    "description": "",
+    "type": "image"
+   },
+   {
+    "inputs": [
+     {
+      "id": 257,
+      "src": "/media/previz/buffer00.png",
+      "ctype": "buffer",
+      "channel": 0,
+      "sampler": {
+       "filter": "nearest",
+       "wrap": "clamp",
+       "vflip": "true",
+       "srgb": "false",
+       "internal": "byte"
+      },
+      "published": 1
+     }
+    ],
+    "outputs": [
+     {
+      "id": 258,
+      "channel": 0
+     }
+    ],
+    "code": "// Copies A as rendered this frame, and writes its own vertical position in green.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    vec2 uv = fragCoord / iResolution.xy;\n    vec4 a = texture(iChannel0, uv);\n    fragColor = vec4(a.r, uv.y, a.a, 1.0);\n}\n",
+    "name": "Buffer B",
+    "description": "",
+    "type": "buffer"
+   },
+   {
+    "inputs": [
+     {
+      "id": 257,
+      "src": "/media/previz/buffer00.png",
+      "ctype": "buffer",
+      "channel": 0,
+      "sampler": {
+       "filter": "nearest",
+       "wrap": "clamp",
+       "vflip": "true",
+       "srgb": "false",
+       "internal": "byte"
+      },
+      "published": 1
+     }
+    ],
+    "outputs": [
+     {
+      "id": 257,
+      "channel": 0
+     }
+    ],
+    "code": "// Counts frames in red (needs a float buffer and feedback) and keeps alpha as written.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    vec4 previous = texelFetch(iChannel0, ivec2(fragCoord), 0);\n    if (iFrame == 0) previous = vec4(0.0);\n    fragColor = vec4(fixtureCount(previous.r), 0.0, 0.0, 0.25);\n}\n",
+    "name": "Buffer A",
+    "description": "",
+    "type": "buffer"
+   },
+   {
+    "inputs": [],
+    "outputs": [],
+    "code": "vec2 mainSound(int s, float t) { return vec2(0.0); }",
+    "name": "Sound",
+    "description": "",
+    "type": "sound"
+   }
+  ]
+ }
+}

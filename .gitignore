@@ -1,0 +1,13 @@
+# Rust / Tauri
+app/src-tauri/target/
+app/src-tauri/gen/
+
+# Frontend
+app/node_modules/
+app/dist/
+
+# Compiled shader packs are build output
+*.qsb
+
+.DS_Store
+app/tests/preview/dist/
