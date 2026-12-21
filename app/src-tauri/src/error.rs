@@ -1,0 +1,42 @@
+use serde::{Serialize, Serializer};
+
+/// Every failure the UI can show; messages are user-facing, hence Spanish.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("no se pudo conectar con Shadertoy: {0}")]
+    Http(#[from] reqwest::Error),
+    #[error("Shadertoy rechazó el pedido: {0}")]
+    Api(String),
+    #[error("el shader {0} usa más de una pasada, texturas o buffers")]
+    NotSinglePass(String),
+    #[error("el id de shader «{0}» no es válido")]
+    InvalidId(String),
+    #[error("todavía no guardaste tu API key de Shadertoy")]
+    MissingKey,
+    #[error("la API key tiene que ser alfanumérica y de hasta 64 caracteres")]
+    InvalidKey,
+    #[error("no se pudo usar el llavero del sistema: {0}")]
+    Keyring(#[from] keyring::Error),
+    #[error("no encontré qsb; instalá Qt Shader Tools (qt6-qtshadertools)")]
+    QsbMissing,
+    #[error("qsb no pudo compilar el shader: {0}")]
+    Qsb(String),
+    #[error("no se pudo leer o escribir la caché: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("metadatos inválidos: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("no se pudo hablar con Plasma: {0}")]
+    Dbus(#[from] zbus::Error),
+    #[error("no encontré la carpeta de datos del usuario")]
+    NoDataDir,
+    #[error("la tarea se cortó: {0}")]
+    Join(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl Serialize for Error {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_string())
+    }
+}
