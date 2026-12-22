@@ -51,6 +51,14 @@ export interface CachedShader {
 export const searchShaders = (query: string, from: number, num: number) =>
   invoke<Shader[]>("search_shaders", { query, from, num });
 export const saveShader = (shader: Shader) => invoke<CachedShader>("save_shader", { shader });
+/** Facts about the machine's graphics, and what to try, for when the preview gets no WebGL2. */
+export interface GraphicsReport {
+  facts: string[];
+  hint: string | null;
+}
+export const graphicsReport = () => invoke<GraphicsReport>("graphics_report");
+/** Starts the app again with WebKit's DMA-BUF renderer off; false if it already was. */
+export const retryWithoutDmabuf = () => invoke<boolean>("retry_without_dmabuf");
 export const importJson = (text: string) => invoke<Shader[]>("import_json", { text });
 export const openBrowser = () => invoke<void>("open_browser");
 /** Opens the web inspector of the Shadertoy window (console, network). */

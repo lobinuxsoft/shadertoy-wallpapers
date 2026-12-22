@@ -17,6 +17,8 @@ const COMMANDS: &[&str] = &[
     "clear_api_key",
     "has_api_key",
     "qsb_available",
+    "graphics_report",
+    "retry_without_dmabuf",
 ];
 
 fn main() {

@@ -30,12 +30,32 @@ export default function App() {
 
   let canvas!: HTMLCanvasElement;
   let preview: Preview | null = null;
+  /** Why the preview has no WebGL2, with what the app found about the machine's graphics. */
+  let previewError = "";
 
   onMount(async () => {
     try {
       preview = new Preview(canvas);
     } catch (e) {
-      setStatus(String(e));
+      const reason = e instanceof Error ? e.message : String(e);
+      console.error(`preview: ${reason}`);
+      // The usual fix needs WebKit restarted, so the app opens itself again that way, once.
+      setPreviewNote("Sin WebGL2: reabriendo la app con otro modo de dibujo de WebKit…");
+      try {
+        if (await api.retryWithoutDmabuf()) return;
+      } catch (retryError) {
+        console.error(`preview: could not restart: ${retryError}`);
+      }
+      let report: api.GraphicsReport | null = null;
+      try {
+        report = await api.graphicsReport();
+      } catch {
+        // Only a better message is lost.
+      }
+      previewError = [reason, report?.facts.join(", "), report?.hint].filter((p) => p).join(". ");
+      // The wallpaper itself draws with Qt, not WebKit, so it does not depend on this.
+      setStatus(`Sin vista previa: ${previewError}. El fondo de Plasma no usa WebGL: se puede guardar y usar igual.`);
+      setPreviewNote(`Sin vista previa: ${reason}`);
     }
     const unlisten = await listen<Shader>(api.IMPORTED, (event) => {
       setTab("shadertoy");
@@ -80,11 +100,17 @@ export default function App() {
   const select = async (shader: Shader) => {
     setSelected(shader);
     setStatus(shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.` : "");
+    if (!preview) {
+      setStatus(
+        `${shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}. ` : ""}Sin vista previa: ${previewError}.`,
+      );
+      return;
+    }
     setPreviewNote("Cargando la vista previa…");
     // Even a shader that can't be a wallpaper yet is tried: what it can draw still shows.
     let log: string | null;
     try {
-      log = (await preview?.load(shader.program, api.media)) ?? "no hay WebGL2";
+      log = await preview.load(shader.program, api.media);
     } catch (e) {
       log = String(e);
     }

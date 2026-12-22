@@ -114,8 +114,17 @@ export class Preview {
   private keys = new Uint8Array(256 * 3);
 
   constructor(private canvas: HTMLCanvasElement) {
+    // WebKit says why it could not make a context only through this event.
+    let why = "";
+    const onError = (e: Event) => (why = (e as WebGLContextEvent).statusMessage || why);
+    canvas.addEventListener("webglcontextcreationerror", onError);
     const gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: false });
-    if (!gl) throw new Error("Este equipo no tiene WebGL2.");
+    canvas.removeEventListener("webglcontextcreationerror", onError);
+    if (!gl) {
+      const webgl1 = !!document.createElement("canvas").getContext("webgl");
+      const parts = [why, webgl1 ? "WebGL 1 sí anda" : "tampoco hay WebGL 1"].filter((p) => p);
+      throw new Error(`WebKit no dio WebGL2 (${parts.join("; ")})`);
+    }
     this.gl = gl;
     // Shadertoy's buffers hold floats; without float render targets they fall back to 8 bits,
     // which works for most shaders and breaks the ones that store state.

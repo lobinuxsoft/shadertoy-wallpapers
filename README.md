@@ -88,6 +88,16 @@ inspector* (o clic derecho → *Inspeccionar elemento*) abre la consola de esa v
   Secret Service), nunca en un archivo. La API sólo devuelve los shaders que su autor publicó
   como *Public + API*.
 
+## Si la vista previa dice que no hay WebGL2
+
+La vista previa usa WebGL2 de WebKitGTK; el fondo de Plasma no (lo dibuja Qt), así que un shader
+se puede guardar y usar de fondo igual. Si WebKit no da WebGL2, la app se vuelve a abrir sola una
+vez con `WEBKIT_DISABLE_DMABUF_RENDERER=1`, que lo arregla en muchos equipos (sobre todo con
+NVIDIA), y desde ahí arranca siempre así (lo recuerda con el archivo
+`~/.local/share/shadertoy-wallpapers/webkit-dmabuf-off`; borralo para volver atrás). Si sigue sin
+andar, la barra de abajo muestra el motivo que dio WebKit y lo que la app ve de la placa de video
+(por ejemplo, si corre dentro de un contenedor sin los drivers de NVIDIA).
+
 ## Uso
 
 Instalar el plugin (también compila el shader de muestra que se ve mientras no elegiste ninguno):

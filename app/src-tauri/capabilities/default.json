@@ -20,6 +20,8 @@
     "allow-set-api-key",
     "allow-clear-api-key",
     "allow-has-api-key",
-    "allow-qsb-available"
+    "allow-qsb-available",
+    "allow-graphics-report",
+    "allow-retry-without-dmabuf"
   ]
 }

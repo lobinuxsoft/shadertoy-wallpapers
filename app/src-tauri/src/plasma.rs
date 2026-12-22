@@ -12,6 +12,8 @@ const PLUGIN: &str = "ar.lobinux.shadertoywallpaper";
     default_path = "/PlasmaShell"
 )]
 trait PlasmaShell {
+    /// Plasma names it in camel case; zbus would ask for `EvaluateScript` otherwise.
+    #[zbus(name = "evaluateScript")]
     fn evaluate_script(&self, script: &str) -> zbus::Result<()>;
 }
 
@@ -43,4 +45,55 @@ for (const desktop of desktops()) {{
     }}
 }}"#
     ))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::PlasmaShellProxy;
+
+    /// Stands in for plasmashell, with the method spelled exactly as Plasma spells it.
+    struct FakeShell(Arc<Mutex<Vec<String>>>);
+
+    #[zbus::interface(name = "org.kde.PlasmaShell")]
+    impl FakeShell {
+        #[zbus(name = "evaluateScript")]
+        fn evaluate_script(&self, script: String) {
+            self.0.lock().unwrap().push(script);
+        }
+    }
+
+    /// Runs on a private bus from `dbus-daemon`, when it is installed.
+    #[tokio::test]
+    async fn calls_plasma_by_its_own_method_name() {
+        use tokio::io::AsyncBufReadExt;
+        let Ok(mut daemon) = tokio::process::Command::new("dbus-daemon")
+            .args(["--session", "--nofork", "--print-address"])
+            .stdout(std::process::Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+        else {
+            eprintln!("dbus-daemon not installed; skipping");
+            return;
+        };
+        let mut address = String::new();
+        tokio::io::BufReader::new(daemon.stdout.take().unwrap()).read_line(&mut address).await.unwrap();
+        let address = address.trim();
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let _shell = zbus::connection::Builder::address(address)
+            .unwrap()
+            .name("org.kde.plasmashell")
+            .unwrap()
+            .serve_at("/PlasmaShell", FakeShell(seen.clone()))
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+        let client = zbus::connection::Builder::address(address).unwrap().build().await.unwrap();
+        PlasmaShellProxy::new(&client).await.unwrap().evaluate_script("print(1)").await.unwrap();
+        assert_eq!(seen.lock().unwrap().as_slice(), ["print(1)"]);
+    }
 }

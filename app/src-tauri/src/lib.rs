@@ -4,6 +4,7 @@ mod cache;
 mod convert;
 mod description;
 mod error;
+mod graphics;
 mod media;
 mod paths;
 mod plasma;
@@ -129,6 +130,23 @@ fn qsb_available() -> bool {
     qsb::locate().is_some()
 }
 
+/// Asked by the preview when it gets no WebGL2, so it can say why.
+#[tauri::command]
+fn graphics_report() -> graphics::Report {
+    graphics::report()
+}
+
+/// The preview got no WebGL2: starts the app again with WebKit's DMA-BUF renderer off and
+/// closes this one. False when it was already off.
+#[tauri::command]
+fn retry_without_dmabuf<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    let restarted = graphics::retry_without_dmabuf()?;
+    if restarted {
+        app.exit(0);
+    }
+    Ok(restarted)
+}
+
 /// State and commands, shared by the app and the ACL tests below.
 fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     let http = Client::builder()
@@ -154,10 +172,15 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             clear_api_key,
             has_api_key,
             qsb_available,
+            graphics_report,
+            retry_without_dmabuf,
         ])
 }
 
 pub fn run() {
+    if let Some(code) = graphics::relaunch_if_marked() {
+        std::process::exit(code);
+    }
     let result = setup(tauri::Builder::default()).run(tauri::generate_context!());
     if let Err(e) = result {
         eprintln!("failed to run the app: {e}");
