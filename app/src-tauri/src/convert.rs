@@ -165,6 +165,27 @@ void main() {
 }
 ";
 
+/// The Volume A pass draws its 3D texture as one 2D picture with the slices side by side, the
+/// same layout the volume reads use (see VOLUME_HELPERS): texel (z * n + x, y) is voxel
+/// (x, y, z). Row 0 is fragCoord.y = 0, as for buffers. `iResolution` is (n, n, n).
+const FOOTER_VOLUME: &str = r"
+
+void main() {
+    iChannelResolution[0] = ubuf.iChannelResolution0;
+    iChannelResolution[1] = ubuf.iChannelResolution1;
+    iChannelResolution[2] = ubuf.iChannelResolution2;
+    iChannelResolution[3] = ubuf.iChannelResolution3;
+    iChannelTime[0] = iChannelTime[1] = iChannelTime[2] = iChannelTime[3] = 0.0;
+    float n = iResolution.z;
+    vec2 texel = floor(vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y) * vec2(n * n, n));
+    float slice = floor(texel.x / n);
+    vec3 fragCoord = vec3(texel.x - slice * n, texel.y, slice) + 0.5;
+    vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+    mainVolume(color, fragCoord);
+    qt_FragColor = color;
+}
+";
+
 const FOOTER_START: &str = r"
 
 void main() {
@@ -197,7 +218,12 @@ pub fn to_qt6(common: &str, pass: &Pass) -> String {
     out.push_str(HEADER);
     out.push_str(&samplers(&pass.inputs));
     let cube = pass.inputs.iter().any(|i| matches!(i.kind, InputKind::Cubemap | InputKind::Cubebuffer));
-    let volumes: Vec<u8> = pass.inputs.iter().filter(|i| i.kind == InputKind::Volume).map(|i| i.channel).collect();
+    let volumes: Vec<u8> = pass
+        .inputs
+        .iter()
+        .filter(|i| matches!(i.kind, InputKind::Volume | InputKind::Volumebuffer))
+        .map(|i| i.channel)
+        .collect();
     if cube {
         out.push_str(CUBE_HELPERS);
     }
@@ -226,6 +252,7 @@ pub fn to_qt6(common: &str, pass: &Pass) -> String {
     out.push_str(&clean_pass(&pass.code));
     match pass.kind {
         PassKind::Cubemap => out.push_str(FOOTER_CUBE),
+        PassKind::Volume => out.push_str(FOOTER_VOLUME),
         PassKind::Image => {
             out.push_str(FOOTER_START);
             out.push_str(FOOTER_IMAGE);

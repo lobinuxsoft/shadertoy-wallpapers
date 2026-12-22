@@ -3,7 +3,7 @@
 
 import QtQuick
 
-// Plays one Shadertoy shader: buffers A to D, then the image pass, as the app's `root.json`
+// Plays one Shadertoy shader: Volume A, buffers A to D, Cube A, then the image pass, as the app's `root.json`
 // describes them. Nothing here depends on Plasma, so plasma/tests/ can run it on its own.
 //
 // Ordering: a buffer renders when something that reads it is drawn, so a buffer read by a
@@ -31,6 +31,11 @@ Item {
     /// Shadertoy draws Cube A at 1024 x 1024 per face.
     property int cubeFaceSize: 1024
     readonly property var cubeBuffer: cubeLoader.item ? cubeLoader.item.output : null
+    readonly property var volumePass: passes.find(p => p.kind === "volume") || null
+    /// Voxels on each side of Volume A. Shadertoy does not publish its own; shaders read it from
+    /// iResolution / iChannelResolution. The app's preview uses the same (VOLUME_SIZE).
+    property int volumeSize: 64
+    readonly property var volumeBuffer: volumeLoader.item ? volumeLoader.item.output : null
 
     /// Output of each buffer that exists, by letter.
     readonly property var buffers: ({
@@ -40,7 +45,8 @@ Item {
         "D": bufferD.item ? bufferD.item.output : null
     })
 
-    readonly property var effects: [bufferA.item ? bufferA.item.effect : null,
+    readonly property var effects: [volumeLoader.item ? volumeLoader.item.effect : null,
+                                    bufferA.item ? bufferA.item.effect : null,
                                     bufferB.item ? bufferB.item.effect : null,
                                     bufferC.item ? bufferC.item.effect : null,
                                     bufferD.item ? bufferD.item.effect : null,
@@ -102,6 +108,14 @@ Item {
         active: root.bufferPass("D") !== null
         sourceComponent: Component {
             BufferPass { scene: root; letter: "D" }
+        }
+    }
+
+    Loader {
+        id: volumeLoader
+        active: root.volumePass !== null
+        sourceComponent: Component {
+            VolumePass { scene: root }
         }
     }
 

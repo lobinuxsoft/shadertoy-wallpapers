@@ -23,6 +23,8 @@ export default function App() {
   const [selected, setSelected] = createSignal<Shader | null>(null);
   const [busy, setBusy] = createSignal(false);
   const [status, setStatus] = createSignal("");
+  /** Shown over the preview whenever it has nothing to draw, so it never sits there black. */
+  const [previewNote, setPreviewNote] = createSignal("Elegí un shader para verlo acá.");
   /** Errors from the Shadertoy window, newest first. */
   const [browserLog, setBrowserLog] = createSignal<BrowserLog[]>([]);
 
@@ -77,15 +79,23 @@ export default function App() {
 
   const select = async (shader: Shader) => {
     setSelected(shader);
-    setStatus("");
-    if (shader.unsupported) {
-      preview?.clear();
-      setStatus(`«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.`);
-      return;
+    setStatus(shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.` : "");
+    setPreviewNote("Cargando la vista previa…");
+    // Even a shader that can't be a wallpaper yet is tried: what it can draw still shows.
+    let log: string | null;
+    try {
+      log = (await preview?.load(shader.program, api.media)) ?? "no hay WebGL2";
+    } catch (e) {
+      log = String(e);
     }
-    const log = await preview?.load(shader.program, api.media);
     if (selected() !== shader) return;
-    setStatus(log ? `La vista previa no compila: ${log}` : "");
+    if (log) {
+      preview?.clear();
+      setPreviewNote(`Sin vista previa: ${shader.unsupported ?? log}`);
+      if (!shader.unsupported) setStatus(`La vista previa no compila: ${log}`);
+    } else {
+      setPreviewNote("");
+    }
   };
 
   const save = (apply: boolean) =>
@@ -301,7 +311,12 @@ export default function App() {
         </section>
 
         <section class="preview">
-          <canvas ref={canvas} />
+          <div class="canvas">
+            <canvas ref={canvas} />
+            <Show when={previewNote()}>
+              <p class="note">{previewNote()}</p>
+            </Show>
+          </div>
           <Show when={selected()}>
             {(shader) => (
               <div class="details">
@@ -361,6 +376,11 @@ function passSummary(shader: Shader) {
   const parts = [passes === 1 ? "1 pasada" : `${passes} pasadas`];
   if (inputs.some((i) => i.kind === "texture")) parts.push("texturas");
   if (inputs.some((i) => i.kind === "cubemap")) parts.push("cubemap");
+  if (shader.program.passes.some((p) => p.kind === "cubemap")) parts.push("Cube A");
+  if (shader.program.passes.some((p) => p.kind === "volume")) parts.push("Volume A");
+  if (inputs.some((i) => i.kind === "volume")) parts.push("volumen");
+  if (inputs.some((i) => i.kind === "video")) parts.push("video");
+  if (inputs.some((i) => i.kind === "keyboard")) parts.push("teclado");
   return parts.join(" · ");
 }
 

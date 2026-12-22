@@ -1,0 +1,44 @@
+{
+  "Shader": {
+    "ver": "0.1",
+    "info": {
+      "id": "tstVOL",
+      "name": "Volume A test",
+      "username": "shadertoy-wallpapers",
+      "description": "Volume A fixture"
+    },
+    "renderpass": [
+      {
+        "name": "Image",
+        "type": "image",
+        "code": "// Strips: Volume A read with texelFetch, with texture, and its resolution.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    float x = fragCoord.x / iResolution.x;\n    vec3 c;\n    if (x < 1.0 / 3.0) c = texelFetch(iChannel0, ivec3(8, 16, 32), 0).rgb;\n    else if (x < 2.0 / 3.0) c = texture(iChannel0, vec3(0.25, 0.5, 0.75)).rgb;\n    else c = iChannelResolution[0] / 255.0;\n    fragColor = vec4(c, 1.0);\n}\n",
+        "outputs": [],
+        "inputs": [
+          {
+            "id": "XsX3Rr",
+            "filepath": "/media/previz/volume00.png",
+            "type": "volume",
+            "channel": 0,
+            "sampler": {
+              "filter": "linear",
+              "wrap": "repeat",
+              "vflip": "true"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Volume A",
+        "type": "volume",
+        "code": "// Each voxel holds its own position, so a lookup shows which voxel it reached.\nvoid mainVolume(out vec4 fragColor, in vec3 fragCoord) {\n    fragColor = vec4(fragCoord / iResolution.xyz, 1.0);\n}\n",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "XsX3Rr",
+            "channel": 0
+          }
+        ]
+      }
+    ]
+  }
+}

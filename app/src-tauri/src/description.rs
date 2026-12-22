@@ -10,6 +10,11 @@ pub enum PassKind {
     Buffer,
     /// Shadertoy's "Cube A": draws the six faces of a cubemap each frame, read by other passes.
     Cubemap,
+    /// Shadertoy's "Volume A": draws a 3D texture each frame (`mainVolume`), read by other
+    /// passes as a volume. The preview and the plugin draw it at 64 voxels on each side
+    /// (`VOLUME_SIZE` in preview.ts, `volumeSize` in ShadertoyScene.qml); shaders read the
+    /// size from `iResolution` / `iChannelResolution`, so they scale with it.
+    Volume,
     Image,
 }
 
@@ -48,6 +53,8 @@ pub enum InputKind {
     Cubebuffer,
     /// A 3D texture: one Shadertoy `.bin` volume file.
     Volume,
+    /// The output of the "Volume A" pass.
+    Volumebuffer,
     /// A looping video, without sound.
     Video,
     /// Shadertoy's keyboard texture (256 x 3). A wallpaper gets no keys, so it stays at rest.

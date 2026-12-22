@@ -14,11 +14,12 @@ Son dos piezas:
 
 Funciona con los shaders complejos de Shadertoy: **Buffer A a D** (incluso los que se leen a sí
 mismos del cuadro anterior), la pestaña **Common**, **texturas**, **cubemaps**, **texturas 3D**
-(volúmenes), **videos** y el **buffer cubemap** (Cube A). Un fondo no tiene teclado ni sonido, así
+(volúmenes), **videos**, el **buffer cubemap** (Cube A) y el **buffer de volumen** (Volume A). Un fondo no tiene teclado ni sonido, así
 que el **teclado** queda siempre sin teclas apretadas, y la **música**, el **micrófono** y la
 **cámara** quedan en silencio (canal negro), igual que en Shadertoy mientras no les das permiso. En
-la vista previa de la app el teclado sí responde, salvo mientras escribís en un campo de texto. Los
-shaders con un buffer de volumen (Volume A) todavía aparecen como no disponibles, con el motivo.
+la vista previa de la app el teclado sí responde, salvo mientras escribís en un campo de texto.
+Volume A se dibuja con 64 vóxeles por lado: Shadertoy no publica su tamaño, y los shaders lo leen
+de `iResolution`, así que se adaptan.
 
 **El autor del shader se muestra siempre**: en la lista, en la vista previa y en una etiqueta
 sobre el fondo. No es una opción.
@@ -28,8 +29,8 @@ sobre el fondo. No es una opción.
 | Pieza | Estado |
 |---|---|
 | App: compila, `cargo clippy` sin avisos, pruebas de conversión y `qsb` | Probado en la nube |
-| Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
-| Escena QML del plugin multipasada, con Cube A, volúmenes, teclado y video | Probada con Qt 6.4 fuera de Plasma con los mismos shaders |
+| Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, Volume A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
+| Escena QML del plugin multipasada, con Cube A, Volume A, volúmenes, teclado y video | Probada con Qt 6.4 fuera de Plasma con los mismos shaders |
 | Plugin dentro de Plasma, búsqueda real en Shadertoy, aplicar fondo por D-Bus | **Sin probar** |
 
 Por verificar en la primera prueba: si el cursor le llega al fondo cuando la contención de
@@ -112,8 +113,8 @@ cd app && npm run tauri build
 1. El shader llega como JSON (de la página de Shadertoy, del archivo exportado, del formulario de
    pegar o de la API, que usan casi el mismo formato).
 2. `shadertoy.rs` arma una **descripción** del shader (`description.rs`): las pasadas en orden
-   (Buffer A a D, Cube A, después Image), el código Common y, por canal, qué lee (un buffer, una
-   textura, un cubemap, el Cube A, un volumen, un video, el teclado, sonido o nada) con su filtro,
+   (Volume A, Buffer A a D, Cube A, después Image), el código Common y, por canal, qué lee (un buffer, una
+   textura, un cubemap, el Cube A, el Volume A, un volumen, un video, el teclado, sonido o nada) con su filtro,
    repetición y `vflip`. La misma descripción la usan la vista previa y
    el plugin.
 3. La vista previa (`preview.ts`) dibuja cada buffer en dos texturas float que se alternan, así un
@@ -135,7 +136,9 @@ cd app && npm run tauri build
    convertido las lee con sobrecargas de `texture()`. El Cube A dibuja sus seis caras en esa misma
    forma (caras de 1024 px, float, con realimentación). Tampoco tiene texturas 3D: la app pasa el
    `.bin` del volumen a un PNG con las capas una al lado de la otra, y el shader lo lee con
-   `texture()` y `texelFetch()` de tres coordenadas, con interpolación hecha a mano. El teclado es
+   `texture()` y `texelFetch()` de tres coordenadas, con interpolación hecha a mano. El Volume A
+   dibuja su volumen en esa misma forma (64 capas de 64×64, float, con realimentación); en la
+   vista previa es una textura 3D de verdad, dibujada capa por capa. El teclado es
    una textura negra de 256×3, el sonido una de 512×2 y la cámara una de 1×1.
 
 ## Pruebas
@@ -152,10 +155,15 @@ app/tests/browser/run.sh                  # botón de la ventana y marcador, con
 
 La escena del plugin y la vista previa dibujan los shaders de prueba
 `app/src-tauri/tests/fixtures/multipass.json` (dos buffers con realimentación, Common, una textura y
-un cubemap) e `inputs.json` (Cube A, un volumen, teclado, video, música y cámara) y revisan
+un cubemap), `inputs.json` (Cube A, un volumen, teclado, video, música y cámara) y `volume.json`
+(Volume A, escrito como lo manda la página de Shadertoy) y revisan
 píxeles: que el buffer se lea a sí mismo y guarde floats, que la textura y las caras del cubemap
 queden derechas, que cada dirección llegue a su cara del Cube A, que el volumen dé el vóxel justo
-y que el teclado quede en reposo.
+que el teclado quede en reposo y que el Volume A dé el vóxel justo.
+
+Para probar a mano un shader real (por ejemplo un archivo del marcador), sin sumarlo al repo:
+`SCENE_OUT=/tmp/escena SCENE_EXTRA=archivo.json cargo test fixtures_compile_with_qsb` lo arma en
+`/tmp/escena/extra/`, y `plasma/tests/SceneTest.qml` lo dibuja.
 
 ## Licencia
 

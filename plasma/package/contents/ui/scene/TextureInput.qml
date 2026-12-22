@@ -10,7 +10,10 @@ Item {
     property var scene: null
     property var input: null
     readonly property alias texture: source
-    readonly property vector3d resolution: Qt.vector3d(picture.implicitWidth, picture.implicitHeight, 1)
+    // A volume comes as its slices side by side, as many as it is high.
+    readonly property vector3d resolution: root.input && root.input.kind === "volume"
+        ? Qt.vector3d(picture.implicitHeight, picture.implicitHeight, picture.implicitHeight)
+        : Qt.vector3d(picture.implicitWidth, picture.implicitHeight, 1)
 
     Image {
         id: picture

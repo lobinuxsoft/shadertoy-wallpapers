@@ -3,7 +3,8 @@
 
 import QtQuick
 
-// What one `iChannelN` reads: a buffer's output, a picture or a cubemap.
+// What one `iChannelN` reads: a pass's output (buffer, Cube A, Volume A), a picture, a
+// cubemap, a volume, a video or a fixed blank texture.
 Item {
     id: channel
 
@@ -15,12 +16,16 @@ Item {
         ? (scene && scene.buffers[input.buffer]) || null
         : kind === "cubebuffer"
             ? (scene && scene.cubeBuffer) || null
-            : (loader.item ? loader.item.texture : null)
+            : kind === "volumebuffer"
+                ? (scene && scene.volumeBuffer) || null
+                : (loader.item ? loader.item.texture : null)
     readonly property vector3d resolution: kind === "buffer" && scene
         ? Qt.vector3d(scene.pixelSize.width, scene.pixelSize.height, 1)
         : kind === "cubebuffer" && scene
             ? Qt.vector3d(scene.cubeFaceSize, scene.cubeFaceSize, 1)
-            : (loader.item ? loader.item.resolution : Qt.vector3d(0, 0, 0))
+            : kind === "volumebuffer" && scene
+                ? Qt.vector3d(scene.volumeSize, scene.volumeSize, scene.volumeSize)
+                : (loader.item ? loader.item.resolution : Qt.vector3d(0, 0, 0))
 
     /// Fixed textures with nothing in them: what a wallpaper gets from inputs it cannot have.
     readonly property var blankSize: ({ "keyboard": Qt.size(256, 3), "audio": Qt.size(512, 2), "blank": Qt.size(1, 1) })

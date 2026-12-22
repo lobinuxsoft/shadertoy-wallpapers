@@ -22,6 +22,11 @@ page_dir, program_path, media_dir = (pathlib.Path(a).resolve() for a in sys.argv
 frames = int(sys.argv[4]) if len(sys.argv) > 4 else 60
 # The inputs fixture (Cube A, volume, keyboard, video, sound, webcam) when its program is given.
 inputs_path = pathlib.Path(sys.argv[5]).resolve() if len(sys.argv) > 5 else None
+# The Volume A fixture: voxel (8, 16, 32) by texelFetch, (0.25, 0.5, 0.75) by texture, and the
+# volume's resolution, as in plasma/tests/check_volume.py.
+volume_path = pathlib.Path(sys.argv[6]).resolve() if len(sys.argv) > 6 else None
+VOLUME_PROBES = [["Volume A texelFetch", 1 / 6, 0.5], ["Volume A texture", 3 / 6, 0.5],
+                 ["Volume A resolution", 5 / 6, 0.5]]
 INPUT_PROBES = [["cube +X", 1 / 24, 0.5], ["cube +Y", 3 / 24, 0.5], ["cube -Z", 5 / 24, 0.5],
                 ["volume texelFetch", 0.37, 0.8], ["volume texture", 0.37, 0.2],
                 ["keyboard", 0.62, 0.5], ["video", 0.87, 0.5]]
@@ -73,6 +78,7 @@ def render(program, probes):
 
 probes = render(program_path, [])
 input_probes = render(inputs_path, INPUT_PROBES) if inputs_path else {}
+volume_probes = render(volume_path, VOLUME_PROBES) if volume_path else {}
 failures = []
 
 
@@ -114,9 +120,15 @@ for name, expected in [("cube +X", (255, 0, 0)), ("cube +Y", (0, 255, 0)), ("cub
     if inputs_path and not near(input_probes[name], expected, 16):
         failures.append(f"inputs {name}: got {input_probes[name]}, expected {expected}")
 
+for name, expected in [("Volume A texelFetch", (34, 66, 129)), ("Volume A texture", (64, 128, 191)),
+                       ("Volume A resolution", (64, 64, 64))]:
+    if volume_path and not near(volume_probes[name], expected, 3):
+        failures.append(f"{name}: got {volume_probes[name]}, expected {expected}")
+
 if failures:
     print("\n".join(failures))
     sys.exit(1)
 print(f"ok: preview counted {count:.0f} buffer renders over {frames} frames, texture and cubemap in place"
       + (("; Cube A, volume, keyboard" + (" and video" if input_probes.get("_video") else "") + " too")
-         if inputs_path else ""))
+         if inputs_path else "")
+      + ("; Volume A too" if volume_path else ""))

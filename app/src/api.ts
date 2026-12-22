@@ -5,7 +5,7 @@ export type BufferName = "A" | "B" | "C" | "D";
 
 export interface Input {
   channel: number;
-  kind: "buffer" | "texture" | "cubemap" | "cubebuffer" | "volume" | "video" | "keyboard" | "audio" | "blank";
+  kind: "buffer" | "texture" | "cubemap" | "cubebuffer" | "volume" | "volumebuffer" | "video" | "keyboard" | "audio" | "blank";
   buffer?: BufferName;
   /** Shadertoy media paths: one for a texture, volume or video, six for a cubemap. */
   media?: string[];
@@ -15,7 +15,7 @@ export interface Input {
 }
 
 export interface Pass {
-  kind: "buffer" | "cubemap" | "image";
+  kind: "buffer" | "cubemap" | "volume" | "image";
   buffer?: BufferName;
   code?: string;
   inputs: Input[];

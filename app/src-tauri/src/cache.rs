@@ -34,11 +34,12 @@ fn root() -> Result<PathBuf> {
     Ok(crate::paths::data_root()?.join("shaders"))
 }
 
-/// File stem for a pass: `image`, `cubeA`, `bufferA` … `bufferD`.
+/// File stem for a pass: `image`, `cubeA`, `volumeA`, `bufferA` … `bufferD`.
 pub fn pass_stem(pass: &Pass) -> String {
     match (pass.kind, pass.buffer) {
         (PassKind::Buffer, Some(b)) => format!("buffer{}", b.letter()),
         (PassKind::Cubemap, _) => "cubeA".to_owned(),
+        (PassKind::Volume, _) => "volumeA".to_owned(),
         _ => "image".to_owned(),
     }
 }
@@ -48,6 +49,7 @@ pub fn pass_label(pass: &Pass) -> String {
     match (pass.kind, pass.buffer) {
         (PassKind::Buffer, Some(b)) => format!("Buffer {}", b.letter()),
         (PassKind::Cubemap, _) => "Cube A".to_owned(),
+        (PassKind::Volume, _) => "Volume A".to_owned(),
         _ => "Image".to_owned(),
     }
 }
@@ -177,9 +179,21 @@ mod tests {
         let out = std::env::var_os("SCENE_OUT")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("shadertoy-wallpapers-test"));
-        for name in ["single", "multipass", "inputs"] {
-            let json = std::fs::read_to_string(fixtures.join(format!("{name}.json"))).unwrap();
-            let shader = parse(&json);
+        // SCENE_EXTRA: one more shader file (any format the app imports, such as a bookmark
+        // file), built as `extra`, for trying a real shader by hand.
+        let extra = std::env::var_os("SCENE_EXTRA").map(PathBuf::from);
+        for name in ["single", "multipass", "inputs", "volume"].into_iter().chain(extra.as_ref().map(|_| "extra")) {
+            let shader = if name == "extra" {
+                let text = std::fs::read_to_string(extra.as_ref().unwrap()).unwrap();
+                let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+                let inner = value.get("shader").map_or(text.clone(), ToString::to_string);
+                crate::shadertoy::parse_json(&inner).unwrap().remove(0)
+            } else {
+                parse(&std::fs::read_to_string(fixtures.join(format!("{name}.json"))).unwrap())
+            };
+            if let Some(reason) = &shader.unsupported {
+                panic!("{name}: {reason}");
+            }
             let dir = out.join(name);
             fs::create_dir_all(&dir).await.unwrap();
             let media_dir = fixtures.join("media");

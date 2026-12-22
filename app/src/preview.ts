@@ -1,5 +1,5 @@
 // WebGL2 preview of a Shadertoy shader with all its passes and inputs: buffers A to D (each
-// one able to read itself from the previous frame), Cube A, then the image pass; textures,
+// one able to read itself from the previous frame), Volume A, Cube A, then the image pass; textures,
 // cubemaps, volumes, videos and the keyboard. Reads the same description the Plasma plugin
 // gets (app/src-tauri/src/description.rs).
 
@@ -25,6 +25,7 @@ uniform vec4 iDate;
 uniform vec3 iChannelResolution[4];
 uniform float iChannelTime[4];
 uniform int shadertoy_face;
+uniform int shadertoy_slice;
 const float iSampleRate = 44100.0;
 #define texture2D texture
 #define texture2DLod textureLod
@@ -36,13 +37,18 @@ out vec4 shadertoy_out;
 
 /** Shadertoy draws Cube A at 1024 x 1024 per face; the plugin does the same. */
 const CUBE_FACE = 1024;
+/**
+ * Voxels on each side of Volume A. Shadertoy does not publish its own size; shaders read it
+ * from iResolution / iChannelResolution. The plugin uses the same (`volumeSize`).
+ */
+const VOLUME_SIZE = 64;
 
 /** Media loader: Shadertoy path in, file bytes out (the app's `media` command). */
 export type LoadMedia = (path: string) => Promise<ArrayBuffer>;
 
 interface Target {
   textures: [WebGLTexture, WebGLTexture];
-  /** One framebuffer per texture, or six per texture (one per face) for Cube A. */
+  /** One framebuffer per texture, six (one per face) for Cube A, one per slice for Volume A. */
   framebuffers: [WebGLFramebuffer[], WebGLFramebuffer[]];
   /** Which of the two textures holds the newest picture. */
   latest: 0 | 1;
@@ -62,16 +68,27 @@ interface Picture {
   target: number;
   width: number;
   height: number;
+  depth?: number;
   /** A playing video, re-uploaded every frame. */
   video?: HTMLVideoElement;
   url?: string;
 }
 
 const label = (pass: Pass) =>
-  pass.kind === "buffer" ? `Buffer ${pass.buffer}` : pass.kind === "cubemap" ? "Cube A" : "Image";
+  pass.kind === "buffer"
+    ? `Buffer ${pass.buffer}`
+    : pass.kind === "cubemap"
+      ? "Cube A"
+      : pass.kind === "volume"
+        ? "Volume A"
+        : "Image";
 
 const samplerType = (input: Input) =>
-  input.kind === "cubemap" || input.kind === "cubebuffer" ? "samplerCube" : input.kind === "volume" ? "sampler3D" : "sampler2D";
+  input.kind === "cubemap" || input.kind === "cubebuffer"
+    ? "samplerCube"
+    : input.kind === "volume" || input.kind === "volumebuffer"
+      ? "sampler3D"
+      : "sampler2D";
 
 /** What the inputs a wallpaper cannot have hold: no key down, silence, no camera. */
 const BLANK_SIZES: Record<string, [number, number]> = { keyboard: [256, 3], audio: [512, 2], blank: [1, 1] };
@@ -82,6 +99,7 @@ export class Preview {
   private passes: CompiledPass[] = [];
   private buffers = new Map<string, Target>();
   private cube: Target | null = null;
+  private volume: Target | null = null;
   private pictures = new Map<string, Picture>();
   private blanks = new Map<string, WebGLTexture>();
   private bufferFormat: { internal: number; type: number };
@@ -195,6 +213,8 @@ export class Preview {
     this.buffers.clear();
     this.dropTarget(this.cube);
     this.cube = null;
+    this.dropTarget(this.volume);
+    this.volume = null;
     this.pictures.forEach((p) => {
       gl.deleteTexture(p.texture);
       if (p.video) {
@@ -225,6 +245,13 @@ export class Preview {
   else dir = vec3(-c.x, -c.y, -1.0);
   vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
   mainCubemap(color, gl_FragCoord.xy, vec3(0.0), normalize(dir));
+  shadertoy_out = color;
+}`;
+    } else if (pass.kind === "volume") {
+      // One draw per slice of the 3D texture; fragCoord.z is the slice's middle.
+      main = `void main() {
+  vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+  mainVolume(color, vec3(gl_FragCoord.xy, float(shadertoy_slice) + 0.5));
   shadertoy_out = color;
 }`;
     } else {
@@ -361,7 +388,7 @@ ${main}`;
     gl.texImage3D(gl.TEXTURE_3D, 0, formats[channels - 1], x, y, z, 0, layouts[channels - 1], float ? gl.FLOAT : gl.UNSIGNED_BYTE, data);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     if (!float) gl.generateMipmap(gl.TEXTURE_3D);
-    return { texture, target: gl.TEXTURE_3D, width: x, height: y };
+    return { texture, target: gl.TEXTURE_3D, width: x, height: y, depth: z };
   }
 
   private blank(kind: string): WebGLTexture {
@@ -379,22 +406,32 @@ ${main}`;
     return texture;
   }
 
-  private createTarget(width: number, height: number, cube: boolean): Target {
+  /** `depth` makes a 3D texture with one framebuffer per slice (Volume A). */
+  private createTarget(width: number, height: number, cube: boolean, depth = 0): Target {
     const gl = this.gl;
     const make = () => {
       const texture = gl.createTexture();
       const framebuffers: WebGLFramebuffer[] = [];
-      const target = cube ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D;
+      const target = depth ? gl.TEXTURE_3D : cube ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D;
       gl.bindTexture(target, texture);
-      const slots = cube ? [0, 1, 2, 3, 4, 5].map((f) => gl.TEXTURE_CUBE_MAP_POSITIVE_X + f) : [gl.TEXTURE_2D];
-      for (const slot of slots) {
-        gl.texImage2D(slot, 0, this.bufferFormat.internal, width, height, 0, gl.RGBA, this.bufferFormat.type, null);
+      const slots = depth
+        ? Array.from({ length: depth }, (_, i) => i)
+        : cube
+          ? [0, 1, 2, 3, 4, 5].map((f) => gl.TEXTURE_CUBE_MAP_POSITIVE_X + f)
+          : [gl.TEXTURE_2D];
+      if (depth) {
+        gl.texImage3D(target, 0, this.bufferFormat.internal, width, height, depth, 0, gl.RGBA, this.bufferFormat.type, null);
+      } else {
+        for (const slot of slots) {
+          gl.texImage2D(slot, 0, this.bufferFormat.internal, width, height, 0, gl.RGBA, this.bufferFormat.type, null);
+        }
       }
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       for (const slot of slots) {
         const framebuffer = gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, slot, texture, 0);
+        if (depth) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, slot);
+        else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, slot, texture, 0);
         // Shadertoy starts every buffer at zero.
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -413,6 +450,8 @@ ${main}`;
     this.buffers.clear();
     this.dropTarget(this.cube);
     this.cube = null;
+    this.dropTarget(this.volume);
+    this.volume = null;
     const readers = this.passes.flatMap((p) => p.pass.inputs);
     for (const { pass } of this.passes) {
       if (pass.kind === "buffer" && pass.buffer) {
@@ -422,28 +461,35 @@ ${main}`;
       } else if (pass.kind === "cubemap") {
         this.cube = this.createTarget(CUBE_FACE, CUBE_FACE, true);
         this.cube.mipmaps = readers.some((i) => i.kind === "cubebuffer" && i.filter === "mipmap");
+      } else if (pass.kind === "volume") {
+        this.volume = this.createTarget(VOLUME_SIZE, VOLUME_SIZE, false, VOLUME_SIZE);
       }
     }
     this.size = [width, height];
     this.frame = 0;
   }
 
-  private bindInput(unit: number, input: Input): [number, number] {
+  private bindInput(unit: number, input: Input): [number, number, number] {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0 + unit);
     let target: number = gl.TEXTURE_2D;
-    let resolution: [number, number] = [0, 0];
+    let resolution: [number, number, number] = [0, 0, 0];
     if (input.kind === "buffer") {
       const buffer = input.buffer ? this.buffers.get(input.buffer) : undefined;
       if (!buffer) return resolution;
       // A buffer reading itself gets last frame: `latest` only moves after it is drawn.
       gl.bindTexture(gl.TEXTURE_2D, buffer.textures[buffer.latest]);
-      resolution = [this.size[0], this.size[1]];
+      resolution = [this.size[0], this.size[1], 1];
     } else if (input.kind === "cubebuffer") {
       if (!this.cube) return resolution;
       target = gl.TEXTURE_CUBE_MAP;
       gl.bindTexture(target, this.cube.textures[this.cube.latest]);
-      resolution = [CUBE_FACE, CUBE_FACE];
+      resolution = [CUBE_FACE, CUBE_FACE, 1];
+    } else if (input.kind === "volumebuffer") {
+      if (!this.volume) return resolution;
+      target = gl.TEXTURE_3D;
+      gl.bindTexture(target, this.volume.textures[this.volume.latest]);
+      resolution = [VOLUME_SIZE, VOLUME_SIZE, VOLUME_SIZE];
     } else if (input.kind in BLANK_SIZES) {
       gl.bindTexture(gl.TEXTURE_2D, this.blank(input.kind));
       if (input.kind === "keyboard") {
@@ -451,7 +497,7 @@ ${main}`;
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 3, gl.RED, gl.UNSIGNED_BYTE, this.keys);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       }
-      resolution = BLANK_SIZES[input.kind];
+      resolution = [...BLANK_SIZES[input.kind], 1];
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       return resolution;
@@ -468,7 +514,7 @@ ${main}`;
         picture.width = picture.video.videoWidth;
         picture.height = picture.video.videoHeight;
       }
-      resolution = [picture.width, picture.height];
+      resolution = [picture.width, picture.height, picture.depth ?? 1];
     }
     const mipmap = input.filter === "mipmap";
     // RGBA32F is only chosen when the GPU can filter it, so every format here can.
@@ -517,11 +563,11 @@ ${main}`;
     this.keys[code] = down ? 255 : 0;
   }
 
-  private setUniforms(compiled: CompiledPass, now: number, delta: number, resolution: [number, number]) {
+  private setUniforms(compiled: CompiledPass, now: number, delta: number, resolution: [number, number, number?]) {
     const gl = this.gl;
     const d = new Date();
     const seconds = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000;
-    gl.uniform3f(this.uniform(compiled, "iResolution"), resolution[0], resolution[1], 1);
+    gl.uniform3f(this.uniform(compiled, "iResolution"), resolution[0], resolution[1], resolution[2] ?? 1);
     gl.uniform1f(this.uniform(compiled, "iTime"), (now - this.start) / 1000);
     gl.uniform1f(this.uniform(compiled, "iTimeDelta"), delta);
     gl.uniform1f(this.uniform(compiled, "iFrameRate"), delta > 0 ? 1 / delta : 60);
@@ -535,8 +581,7 @@ ${main}`;
     const gl = this.gl;
     const resolutions = new Float32Array(12);
     for (const input of compiled.pass.inputs) {
-      const [w, h] = this.bindInput(input.channel, input);
-      resolutions.set([w, h, 1], input.channel * 3);
+      resolutions.set(this.bindInput(input.channel, input), input.channel * 3);
       gl.uniform1i(this.uniform(compiled, `iChannel${input.channel}`), input.channel);
     }
     gl.uniform3fv(this.uniform(compiled, "iChannelResolution"), resolutions);
@@ -564,6 +609,19 @@ ${main}`;
       const { pass } = compiled;
       gl.useProgram(compiled.program);
       this.bindInputs(compiled);
+      if (pass.kind === "volume" && this.volume) {
+        const volume = this.volume;
+        const write = (1 - volume.latest) as 0 | 1;
+        this.setUniforms(compiled, now, delta, [VOLUME_SIZE, VOLUME_SIZE, VOLUME_SIZE]);
+        gl.viewport(0, 0, VOLUME_SIZE, VOLUME_SIZE);
+        for (let slice = 0; slice < VOLUME_SIZE; slice++) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, volume.framebuffers[write][slice]);
+          gl.uniform1i(this.uniform(compiled, "shadertoy_slice"), slice);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        volume.latest = write;
+        continue;
+      }
       if (pass.kind === "cubemap" && this.cube) {
         const cube = this.cube;
         const write = (1 - cube.latest) as 0 | 1;

@@ -331,8 +331,17 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
         named.push((index, letter));
     }
 
+    // Volume A's output id, which a "volume" input can name instead of a .bin file.
+    let volume_outputs: Vec<String> = passes
+        .iter()
+        .filter(|p| p.kind == "volume")
+        .flat_map(|p| p.outputs.iter().map(|o| id_string(&o.id)))
+        .filter(|id| !id.is_empty())
+        .collect();
+
     let mut common = String::new();
     let mut image: Option<Pass> = None;
+    let mut volume: Option<Pass> = None;
     let mut buffers: Vec<Pass> = Vec::new();
     let mut cube: Option<Pass> = None;
     for (index, pass) in passes.iter().enumerate() {
@@ -346,10 +355,7 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
             "image" => PassKind::Image,
             "buffer" => PassKind::Buffer,
             "cubemap" => PassKind::Cubemap,
-            "volume" => {
-                flag("usa un buffer de volumen (Volume A)");
-                continue;
-            }
+            "volume" => PassKind::Volume,
             _ => {
                 flag("tiene una pasada de un tipo desconocido");
                 continue;
@@ -357,7 +363,7 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
         };
         let mut inputs = Vec::new();
         for raw in &pass.inputs {
-            match input(raw, &outputs) {
+            match input(raw, &outputs, &volume_outputs) {
                 Ok(i) => inputs.push(i),
                 Err(reason) => flag(&reason),
             }
@@ -378,18 +384,22 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
             PassKind::Buffer => {}
             PassKind::Cubemap if cube.is_none() => cube = Some(built),
             PassKind::Cubemap => flag("tiene más de un buffer cubemap"),
+            PassKind::Volume if volume.is_none() => volume = Some(built),
+            PassKind::Volume => flag("tiene más de un buffer de volumen"),
         }
     }
 
     buffers.sort_by_key(|p| p.buffer);
-    let reads_cube = buffers.iter().chain(image.iter()).chain(cube.iter())
-        .flat_map(|p| &p.inputs)
-        .any(|i| i.kind == InputKind::Cubebuffer);
-    if reads_cube && cube.is_none() {
+    let all = || volume.iter().chain(buffers.iter()).chain(cube.iter()).chain(image.iter());
+    let reads = |kind: InputKind| all().flat_map(|p| &p.inputs).any(|i| i.kind == kind);
+    if reads(InputKind::Cubebuffer) && cube.is_none() {
         flag("lee un buffer cubemap que no existe");
     }
+    if reads(InputKind::Volumebuffer) && volume.is_none() {
+        flag("lee un buffer de volumen que no existe");
+    }
     // A buffer nobody reads is still drawn on Shadertoy, so it is kept: it may read itself.
-    for pass in buffers.iter().chain(image.as_ref()) {
+    for pass in all() {
         for i in &pass.inputs {
             if let Some(b) = i.buffer
                 && !buffers.iter().any(|p| p.buffer == Some(b))
@@ -401,8 +411,8 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
     if image.is_none() {
         flag("no tiene pasada Image");
     }
-    // Shadertoy's order: Buffer A to D, then Cube A, then Image.
-    let passes = buffers.into_iter().chain(cube).chain(image).collect();
+    // Volume A first, so buffers read this frame's volume; then Buffer A to D, Cube A and Image.
+    let passes = volume.into_iter().chain(buffers).chain(cube).chain(image).collect();
     (Description { version: VERSION, common, passes }, unsupported)
 }
 
@@ -432,7 +442,7 @@ fn effective_type<'a>(raw: &'a RawInput, id: &str) -> std::result::Result<&'a st
             "keyboard" => Ok("keyboard"),
             "webcam" => Ok("webcam"),
             "mic" | "music" | "musicstream" | "sound" => Ok("music"),
-            "volume" => Err("usa un buffer de volumen (Volume A)".into()),
+            "volume" => Ok("volume"),
             _ => Err(format!("usa una entrada de Shadertoy desconocida ({})", name.chars().take(40).collect::<String>())),
         };
     }
@@ -442,7 +452,11 @@ fn effective_type<'a>(raw: &'a RawInput, id: &str) -> std::result::Result<&'a st
     Ok(raw.ctype.as_str())
 }
 
-fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<Input, String> {
+fn input(
+    raw: &RawInput,
+    outputs: &[(String, Buffer)],
+    volume_outputs: &[String],
+) -> std::result::Result<Input, String> {
     if raw.channel > 3 {
         return Err("usa un canal de entrada inválido".into());
     }
@@ -488,13 +502,18 @@ fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<In
             let src = media_src(&raw.src, "un video")?;
             (InputKind::Video, None, vec![src], true)
         }
+        "volume" if raw.src.contains("/media/previz/") || volume_outputs.contains(&id) => {
+            (InputKind::Volumebuffer, None, Vec::new(), false)
+        }
         "volume" => {
             let src = media_src(&raw.src, "una textura 3D")?;
             (InputKind::Volume, None, vec![src], false)
         }
         other => return Err(format!("usa una entrada desconocida ({})", other.chars().take(20).collect::<String>())),
     };
+    // Shadertoy never flips a 3D texture, whatever its sampler says.
     let vflip = match vflip_text.as_str() {
+        _ if matches!(kind, InputKind::Volume | InputKind::Volumebuffer) => false,
         "true" => true,
         "false" => false,
         _ => default_vflip,
@@ -602,11 +621,11 @@ pub(crate) mod tests {
                 channel: 0,
                 sampler: RawSampler::default(),
             };
-            input(&raw, &[]).map(|i| i.kind)
+            input(&raw, &[], &[]).map(|i| i.kind)
         };
         assert_eq!(keyboard("/media/previz/keyboard.png"), Ok(InputKind::Keyboard));
         assert_eq!(keyboard("/media/previz/cubemap00.png"), Ok(InputKind::Cubebuffer));
-        assert!(keyboard("/media/previz/volume00.png").is_err());
+        assert_eq!(keyboard("/media/previz/volume00.png"), Ok(InputKind::Volumebuffer));
     }
 
     #[test]

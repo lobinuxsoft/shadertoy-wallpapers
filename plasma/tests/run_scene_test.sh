@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds the multipass and inputs fixtures with the app's converter and qsb, renders it with the plugin's
+# Builds the multipass, inputs and Volume A fixtures with the app's converter and qsb, renders it with the plugin's
 # scene components in a plain Qt Quick window, and checks the pixels. The inputs fixture needs
 # Qt Multimedia for its video.
 #
@@ -30,3 +30,5 @@ render "$out/multipass/scene.json" "$out/shot.png"
 python3 plasma/tests/check_scene.py "$out/shot.png" "$frames"
 render "$out/inputs/scene.json" "$out/inputs.png"
 python3 plasma/tests/check_inputs.py "$out/inputs.png"
+render "$out/volume/scene.json" "$out/volume.png"
+python3 plasma/tests/check_volume.py "$out/volume.png"
