@@ -15,6 +15,7 @@ Kirigami.FormLayout {
     property string cfg_ShaderName
     property string cfg_ShaderAuthor
     property alias cfg_FpsLimit: fps.value
+    property int cfg_RenderScale
     property alias cfg_PauseOnFullscreen: pauseFullscreen.checked
     property alias cfg_PauseOnMaximized: pauseMaximized.checked
 
@@ -31,6 +32,21 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: i18n("Límite de FPS:")
         from: 1
         to: 144
+    }
+
+    QQC2.ComboBox {
+        id: scale
+        Kirigami.FormData.label: i18n("Resolución:")
+        readonly property var values: [100, 75, 50, 33, 25]
+        model: values.map(v => v === 100 ? i18n("Completa") : i18n("%1 %", v))
+        currentIndex: Math.max(0, values.indexOf(page.cfg_RenderScale))
+        onActivated: index => page.cfg_RenderScale = values[index]
+    }
+
+    QQC2.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        text: i18n("El shader se dibuja con menos píxeles y se agranda: a la mitad cuesta cerca de la cuarta parte. Bajar los FPS también ayuda.")
     }
 
     QQC2.CheckBox {

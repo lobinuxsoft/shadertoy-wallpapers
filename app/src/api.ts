@@ -89,7 +89,25 @@ export const cubeFaces = (first: string) => {
 };
 export const media = (path: string) => invoke<ArrayBuffer>("media", { path });
 export const listCached = () => invoke<CachedShader[]>("list_cached");
-export const applyWallpaper = (id: string) => invoke<void>("apply_wallpaper", { id });
+/** A Plasma screen with a desktop, numbered and placed as Plasma does. */
+export interface Screen {
+  screen: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** It already shows this app's wallpaper. */
+  ours: boolean;
+}
+export interface Playback {
+  fps: number;
+  /** Percent of the screen's pixels the shader draws at. */
+  scale: number;
+}
+export const applyWallpaper = (id: string, screens: number[], playback: Playback) =>
+  invoke<void>("apply_wallpaper", { id, screens, playback });
+export const listScreens = () => invoke<Screen[]>("list_screens");
+export const deleteShader = (id: string) => invoke<void>("delete_shader", { id });
 export const setApiKey = (key: string) => invoke<void>("set_api_key", { key });
 export const clearApiKey = () => invoke<void>("clear_api_key");
 export const hasApiKey = () => invoke<boolean>("has_api_key");

@@ -30,7 +30,9 @@ Item {
         visible: false
         sourceItem: node.effect
         hideSource: true
-        live: true
+        // Drawn only when the scene steps (ShadertoyScene.step()): a live recursive source
+        // redraws on every frame the screen shows, far above the FPS limit.
+        live: false
         recursive: true
         textureSize: Qt.size(cube.face * 3, cube.face * 2)
         format: ShaderEffectSource.RGBA16F

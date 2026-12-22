@@ -20,7 +20,7 @@ frames=${FRAMES:-60}
 qml=$(command -v qml || true)
 [ -n "$qml" ] || qml=/usr/lib/qt6/bin/qml
 render() {
-    local run=("$qml" plasma/tests/SceneTest.qml -- "$1" "$frames" "$2")
+    local run=("$qml" plasma/tests/SceneTest.qml -- "$1" "$frames" "$2" "${3:-1}")
     if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
         run=(xvfb-run -a -s "-screen 0 640x480x24" "${run[@]}")
     fi
@@ -28,7 +28,22 @@ render() {
 }
 render "$out/multipass/scene.json" "$out/shot.png"
 python3 plasma/tests/check_scene.py "$out/shot.png" "$frames"
+# The same at half resolution, as the plugin's "Resolución" setting draws it.
+render "$out/multipass/scene.json" "$out/half.png" 0.5
+python3 plasma/tests/check_scene.py "$out/half.png" "$frames"
 render "$out/inputs/scene.json" "$out/inputs.png"
 python3 plasma/tests/check_inputs.py "$out/inputs.png"
 render "$out/volume/scene.json" "$out/volume.png"
 python3 plasma/tests/check_volume.py "$out/volume.png"
+
+# Left alone, a scene with buffers must not redraw: the plugin steps it at its FPS limit.
+idle=("$qml" plasma/tests/IdleTest.qml -- "$out/multipass/scene.json")
+if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    idle=(xvfb-run -a -s "-screen 0 640x480x24" "${idle[@]}")
+fi
+fps=$(QML_XHR_ALLOW_FILE_READ=1 "${idle[@]}" 2>&1 | sed -n 's/.*IDLE FPS //p')
+if [ -z "$fps" ] || [ "${fps%.*}" -gt 2 ]; then
+    echo "an idle scene redraws by itself: ${fps:-no reading} frames per second"
+    exit 1
+fi
+echo "ok: an idle scene stays still ($fps frames per second)"

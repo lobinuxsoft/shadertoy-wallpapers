@@ -154,6 +154,43 @@ pub async fn find(id: &str) -> Result<Entry> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+/// Deletes a saved shader: its folder, and the media files no other saved shader uses.
+/// Refused while a Plasma desktop shows it, since the wallpaper reads those files.
+pub async fn remove(id: &str) -> Result<()> {
+    let entry = find(id).await?;
+    let dir = root()?.join(id);
+    if crate::plasma::shows(&dir).await {
+        return Err(Error::InUse(entry.name));
+    }
+    let program = read_program(&dir).await;
+    fs::remove_dir_all(&dir).await?;
+
+    let Some(program) = program else { return Ok(()) };
+    let mut kept = std::collections::HashSet::new();
+    for other in list().await? {
+        if let Some(p) = read_program(&root()?.join(&other.id)).await {
+            kept.extend(p.media().into_iter().map(str::to_owned));
+        }
+    }
+    for media in program.media() {
+        if kept.contains(media) {
+            continue;
+        }
+        if let Ok(path) = media::local_path(media) {
+            match fs::remove_file(&path).await {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn read_program(dir: &Path) -> Option<Description> {
+    let bytes = fs::read(dir.join("shader.json")).await.ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
 /// The plugin's copy, as compact JSON for its configuration.
 pub async fn scene_json(entry: &Entry) -> Result<String> {
     let bytes = fs::read(&entry.scene).await?;
@@ -207,5 +244,45 @@ mod tests {
             // The app's own copy, for the WebGL preview test in app/tests/preview/.
             fs::write(dir.join("program.json"), serde_json::to_vec_pretty(&shader.program).unwrap()).await.unwrap();
         }
+    }
+
+    /// Deleting one shader takes its folder and the media only it used; shared media stays.
+    #[tokio::test]
+    async fn remove_keeps_media_another_shader_uses() {
+        let data = std::env::temp_dir().join(format!("remove-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = Some(data.clone()));
+        let save = |id: &str, media: &[&str]| {
+            let dir = data.join("shaders").join(id);
+            std::fs::create_dir_all(&dir).unwrap();
+            let inputs: Vec<serde_json::Value> = media
+                .iter()
+                .enumerate()
+                .map(|(i, m)| serde_json::json!({"channel": i, "kind": "texture", "media": [m],
+                    "filter": "linear", "wrap": "clamp", "vflip": true}))
+                .collect();
+            let program = serde_json::json!({"version": 1, "common": "",
+                "passes": [{"kind": "image", "code": "x", "inputs": inputs}]});
+            std::fs::write(dir.join("shader.json"), program.to_string()).unwrap();
+            let entry = serde_json::json!({"id": id, "name": id, "author": "a", "description": "",
+                "url": "", "scene": dir.join("scene.json")});
+            std::fs::write(dir.join("meta.json"), entry.to_string()).unwrap();
+            for m in media {
+                let path = media::local_path(m).unwrap();
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, b"x").unwrap();
+            }
+        };
+        save("aaaaaa", &["/media/a/shared.png", "/media/a/onlya.png"]);
+        save("bbbbbb", &["/media/a/shared.png"]);
+
+        remove("aaaaaa").await.unwrap();
+        assert!(!data.join("shaders/aaaaaa").exists());
+        assert!(!media::local_path("/media/a/onlya.png").unwrap().exists());
+        assert!(media::local_path("/media/a/shared.png").unwrap().exists());
+        assert_eq!(list().await.unwrap().iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bbbbbb"]);
+        assert!(remove("aaaaaa").await.is_err());
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&data);
     }
 }

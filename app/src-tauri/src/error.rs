@@ -37,6 +37,10 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("no se pudo hablar con Plasma: {0}")]
     Dbus(#[from] zbus::Error),
+    #[error("Plasma: {0}")]
+    Plasma(String),
+    #[error("«{0}» es tu fondo ahora: poné otro antes de borrarlo")]
+    InUse(String),
     #[error("no encontré la carpeta de datos del usuario")]
     NoDataDir,
     #[error("problema con la ventana de la app: {0}")]

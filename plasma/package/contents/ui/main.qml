@@ -16,6 +16,10 @@ WallpaperItem {
     readonly property string shaderAuthor: configuration.ShaderAuthor
     readonly property string shaderId: configuration.ShaderId
     readonly property int fpsLimit: Math.max(1, configuration.FpsLimit)
+    /// Fraction of the screen's pixels the shader draws at (RenderScale is a percent).
+    readonly property real renderScale: Math.min(1, Math.max(0.25, (configuration.RenderScale || 100) / 100))
+    /// Shader pixels per item unit: the screen's scale times the render scale.
+    readonly property real pixelFactor: Screen.devicePixelRatio * renderScale
     // Without a chosen shader the bundled one plays, so the plugin works before the app is used.
     readonly property var description: {
         if (sceneText.length === 0)
@@ -43,17 +47,28 @@ WallpaperItem {
         color: "black"
     }
 
-    ShadertoyScene {
-        id: scene
+    // At a lower render scale the whole scene, image pass included, draws into a smaller texture
+    // that is then stretched over the screen; buffers follow the scene's pixel size.
+    Item {
+        id: frame
         anchors.fill: parent
-        description: root.description
-        pixelRatio: Screen.devicePixelRatio
-        iFrameRate: root.fpsLimit
-        // A new shader starts from frame 0, as on Shadertoy; buffers are created anew with it.
-        onDescriptionChanged: {
-            iTime = 0;
-            iFrame = 0;
-            clock.last = 0;
+        layer.enabled: root.renderScale < 1
+        layer.textureSize: Qt.size(Math.max(1, Math.round(width * root.pixelFactor)),
+                                   Math.max(1, Math.round(height * root.pixelFactor)))
+        layer.smooth: true
+
+        ShadertoyScene {
+            id: scene
+            anchors.fill: parent
+            description: root.description
+            pixelRatio: root.pixelFactor
+            iFrameRate: root.fpsLimit
+            // A new shader starts from frame 0, as on Shadertoy; buffers are created anew with it.
+            onDescriptionChanged: {
+                iTime = 0;
+                iFrame = 0;
+                clock.last = 0;
+            }
         }
     }
 
@@ -79,6 +94,7 @@ WallpaperItem {
             scene.iDate = Qt.vector4d(d.getFullYear(), d.getMonth(), d.getDate(),
                                       d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()
                                       + d.getMilliseconds() / 1000);
+            scene.step();
         }
     }
 
@@ -86,7 +102,7 @@ WallpaperItem {
     HoverHandler {
         id: hover
         onPointChanged: {
-            const dpr = Screen.devicePixelRatio;
+            const dpr = root.pixelFactor;
             const p = point.position;
             const held = tap.pressed;
             root.mouse = Qt.vector4d(p.x * dpr, (root.height - p.y) * dpr,
@@ -102,7 +118,7 @@ WallpaperItem {
         onPressedChanged: {
             if (!pressed)
                 return;
-            const dpr = Screen.devicePixelRatio;
+            const dpr = root.pixelFactor;
             const x = point.position.x * dpr;
             const y = (root.height - point.position.y) * dpr;
             root.mouse = Qt.vector4d(x, y, x, y);

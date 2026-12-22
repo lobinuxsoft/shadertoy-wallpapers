@@ -98,6 +98,19 @@ NVIDIA), y desde ahí arranca siempre así (lo recuerda con el archivo
 andar, la barra de abajo muestra el motivo que dio WebKit y lo que la app ve de la placa de video
 (por ejemplo, si corre dentro de un contenedor sin los drivers de NVIDIA).
 
+## Cuánto consume
+
+Cada cuadro, el shader corre una vez por píxel en cada pasada (Image, cada buffer, Cube A, Volume
+A), así que el costo crece con la resolución, los FPS y la cantidad de pantallas: cada pantalla
+elegida dibuja el shader por su cuenta. Para bajarlo, al poner el fondo (o en la configuración
+del fondo de Plasma):
+
+- **FPS:** 30 por defecto; 15 o 24 alcanzan para la mayoría.
+- **Resolución:** el shader se dibuja con menos píxeles y se agranda. Al 50 % cuesta cerca de la
+  cuarta parte, y en shaders borrosos o con grano casi no se nota.
+- **Pantallas:** elegí solo las que querés con shader.
+- **Pausa:** con una ventana a pantalla completa (activada por defecto) o maximizada.
+
 ## Uso
 
 Instalar el plugin (también compila el shader de muestra que se ve mientras no elegiste ninguno):
@@ -139,9 +152,13 @@ cd app && npm run tauri build
    con el código), `<pasada>.frag` y `.frag.qsb` por pasada, `scene.json` (la copia del plugin, con
    rutas locales) y `meta.json` con nombre, autor y enlace.
 6. *Usar de fondo* llama por D-Bus a `org.kde.PlasmaShell.evaluateScript`, que pone el plugin en
-   cada escritorio y le escribe la escena, el nombre y el autor.
+   los escritorios de las pantallas elegidas (de la actividad actual) y le escribe la escena, el
+   nombre, el autor, el límite de FPS y la resolución. La app le pregunta a Plasma qué pantallas
+   hay con el mismo método.
 7. En el plugin, `scene/ShadertoyScene.qml` arma un `ShaderEffect` por pasada. Cada buffer se
-   dibuja en un `ShaderEffectSource` float con `recursive: true` (eso deja leer el cuadro anterior).
+   dibuja en un `ShaderEffectSource` float con `recursive: true` (eso deja leer el cuadro anterior)
+   y `live: false`: se redibuja solo cuando el reloj del plugin avanza un cuadro, al ritmo del
+   límite de FPS. Con `live: true` Qt lo redibujaba en cada cuadro de la pantalla.
    Qt Quick no tiene cubemaps: las seis caras se acomodan en una sola textura de 3×2 y el shader
    convertido las lee con sobrecargas de `texture()`. El Cube A dibuja sus seis caras en esa misma
    forma (caras de 1024 px, float, con realimentación). Tampoco tiene texturas 3D: la app pasa el

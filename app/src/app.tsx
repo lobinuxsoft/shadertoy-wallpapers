@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
+import { loadScreens, wallpaperChoice, WallpaperOptions } from "./wallpaper";
 import type { BrowserLog, CachedShader, Input, Shader } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
 import PasteForm from "./paste";
@@ -34,6 +35,7 @@ export default function App() {
   let previewError = "";
 
   onMount(async () => {
+    void loadScreens();
     try {
       preview = new Preview(canvas);
     } catch (e) {
@@ -70,6 +72,25 @@ export default function App() {
     });
   });
   onCleanup(() => preview?.dispose());
+
+  /** The saved shader whose deletion waits for a second press. */
+  const [confirmDelete, setConfirmDelete] = createSignal<string | null>(null);
+
+  const applyEntry = async (entry: CachedShader) => {
+    const { screens, playback } = wallpaperChoice();
+    await api.applyWallpaper(entry.id, screens, playback);
+    const where = screens.length === 1 ? `la pantalla ${screens[0] + 1}` : `las pantallas ${screens.map((s) => s + 1).join(", ")}`;
+    setStatus(`«${entry.name}» de ${entry.author} ya es tu fondo en ${where}.`);
+    await loadScreens();
+  };
+
+  const remove = (entry: CachedShader) =>
+    run(async () => {
+      setConfirmDelete(null);
+      await api.deleteShader(entry.id);
+      await refreshCache();
+      setStatus(`«${entry.name}» quedó borrado.`);
+    });
 
   const run = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -130,15 +151,11 @@ export default function App() {
       if (!shader) return;
       const entry = await api.saveShader(shader);
       await refreshCache();
-      if (apply) await api.applyWallpaper(entry.id);
-      setStatus(apply ? `«${entry.name}» de ${entry.author} ya es tu fondo.` : `«${entry.name}» quedó guardado.`);
+      if (apply) await applyEntry(entry);
+      else setStatus(`«${entry.name}» quedó guardado.`);
     });
 
-  const applyCached = (entry: CachedShader) =>
-    run(async () => {
-      await api.applyWallpaper(entry.id);
-      setStatus(`«${entry.name}» de ${entry.author} ya es tu fondo.`);
-    });
+  const applyCached = (entry: CachedShader) => run(() => applyEntry(entry));
 
   const copyBookmarklet = () =>
     run(async () => {
@@ -324,12 +341,27 @@ export default function App() {
             </p>
           </Show>
           <Show when={tab() === "cache"}>
+            <WallpaperOptions />
             <For each={cached()} fallback={<p class="muted">Todavía no guardaste ningún shader.</p>}>
               {(entry) => (
                 <article class="card">
                   <h3>{entry.name}</h3>
                   <p class="author">por {entry.author}</p>
-                  <button onClick={() => applyCached(entry)} disabled={busy()}>Usar de fondo</button>
+                  <Show
+                    when={confirmDelete() === entry.id}
+                    fallback={
+                      <div class="actions">
+                        <button onClick={() => applyCached(entry)} disabled={busy()}>Usar de fondo</button>
+                        <button onClick={() => setConfirmDelete(entry.id)} disabled={busy()}>Borrar</button>
+                      </div>
+                    }
+                  >
+                    <div class="actions">
+                      <span>¿Borrar «{entry.name}»?</span>
+                      <button class="danger" onClick={() => remove(entry)} disabled={busy()}>Sí, borrar</button>
+                      <button onClick={() => setConfirmDelete(null)}>No</button>
+                    </div>
+                  </Show>
                 </article>
               )}
             </For>
@@ -376,6 +408,7 @@ export default function App() {
                     </For>
                   </div>
                 </Show>
+                <WallpaperOptions />
                 <div class="actions">
                   <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
                     Guardar

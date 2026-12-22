@@ -101,9 +101,20 @@ async fn list_cached() -> Result<Vec<cache::Entry>> {
 }
 
 #[tauri::command]
-async fn apply_wallpaper(id: String) -> Result<()> {
+async fn apply_wallpaper(id: String, screens: Vec<i32>, playback: plasma::Playback) -> Result<()> {
     let entry = cache::find(&id).await?;
-    plasma::apply(&entry).await
+    plasma::apply(&entry, &screens, playback).await
+}
+
+/// Plasma's screens with a desktop, for choosing where the wallpaper goes.
+#[tauri::command]
+async fn list_screens() -> Result<Vec<plasma::Screen>> {
+    plasma::screens().await
+}
+
+#[tauri::command]
+async fn delete_shader(id: String) -> Result<()> {
+    cache::remove(&id).await
 }
 
 #[tauri::command]
@@ -168,6 +179,8 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             media,
             list_cached,
             apply_wallpaper,
+            list_screens,
+            delete_shader,
             set_api_key,
             clear_api_key,
             has_api_key,

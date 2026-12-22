@@ -13,6 +13,8 @@ const COMMANDS: &[&str] = &[
     "media",
     "list_cached",
     "apply_wallpaper",
+    "list_screens",
+    "delete_shader",
     "set_api_key",
     "clear_api_key",
     "has_api_key",

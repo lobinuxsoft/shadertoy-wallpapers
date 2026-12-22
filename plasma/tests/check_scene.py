@@ -33,10 +33,10 @@ def expect(what, actual, expected, tolerance=12):
 
 
 # Buffer A counts its own renders through feedback (float texture), B copies it and adds its
-# vertical position, Image shows count / 100 in red. One render per frame, give or take the
-# first frame and the screenshot.
+# vertical position, Image shows count / 100 in red. One render per step (SceneTest steps on
+# every frame but the first), give or take the first frame and the screenshot.
 count = pixel(0.12, 0.5)[0] / 255 * 100
-if not frames - 1 <= count <= frames + 3:
+if not frames - 2 <= count <= frames + 3:
     failures.append(f"buffer feedback counted {count:.1f} renders for {frames} frames")
 expect("buffer B position, top", pixel(0.12, 0.9)[1:], (230, 64))
 expect("buffer B position, bottom", pixel(0.12, 0.1)[1:], (25, 64))

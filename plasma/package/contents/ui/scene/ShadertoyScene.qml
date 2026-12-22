@@ -56,6 +56,15 @@ Item {
     readonly property string log: effects.filter(e => e.status === ShaderEffect.Error)
                                          .map(e => e.label + ": " + e.log).join("\n")
 
+    /// Draws every offscreen pass once with the current uniforms. Call it after each change of
+    /// iTime / iFrame: the passes' textures are not live, so nothing redraws between steps.
+    function step() {
+        for (const loader of [volumeLoader, bufferA, bufferB, bufferC, bufferD, cubeLoader]) {
+            if (loader.item)
+                loader.item.output.scheduleUpdate();
+        }
+    }
+
     function bufferPass(letter) {
         return passes.find(p => p.kind === "buffer" && p.buffer === letter) || null;
     }
