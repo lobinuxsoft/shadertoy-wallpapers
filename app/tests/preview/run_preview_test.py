@@ -25,6 +25,9 @@ inputs_path = pathlib.Path(sys.argv[5]).resolve() if len(sys.argv) > 5 else None
 # The Volume A fixture: voxel (8, 16, 32) by texelFetch, (0.25, 0.5, 0.75) by texture, and the
 # volume's resolution, as in plasma/tests/check_volume.py.
 volume_path = pathlib.Path(sys.argv[6]).resolve() if len(sys.argv) > 6 else None
+# The GLSL corner cases fixture: each pixel shows its own position, as in check_glsl.py.
+glsl_path = pathlib.Path(sys.argv[7]).resolve() if len(sys.argv) > 7 else None
+GLSL_POINTS = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.8, 0.9)]
 VOLUME_PROBES = [["Volume A texelFetch", 1 / 6, 0.5], ["Volume A texture", 3 / 6, 0.5],
                  ["Volume A resolution", 5 / 6, 0.5]]
 INPUT_PROBES = [["cube +X", 1 / 24, 0.5], ["cube +Y", 3 / 24, 0.5], ["cube -Z", 5 / 24, 0.5],
@@ -79,6 +82,7 @@ def render(program, probes):
 probes = render(program_path, [])
 input_probes = render(inputs_path, INPUT_PROBES) if inputs_path else {}
 volume_probes = render(volume_path, VOLUME_PROBES) if volume_path else {}
+glsl_probes = render(glsl_path, [[f"{x},{y}", x, y] for x, y in GLSL_POINTS]) if glsl_path else {}
 failures = []
 
 
@@ -125,10 +129,16 @@ for name, expected in [("Volume A texelFetch", (34, 66, 129)), ("Volume A textur
     if volume_path and not near(volume_probes[name], expected, 3):
         failures.append(f"{name}: got {volume_probes[name]}, expected {expected}")
 
+for x, y in GLSL_POINTS if glsl_path else []:
+    expected = (round(x * 255), round(y * 255), 255)
+    if not near(glsl_probes[f"{x},{y}"], expected, 6):
+        failures.append(f"GLSL corner cases at ({x}, {y}): got {glsl_probes[f'{x},{y}']}, expected {expected}")
+
 if failures:
     print("\n".join(failures))
     sys.exit(1)
 print(f"ok: preview counted {count:.0f} buffer renders over {frames} frames, texture and cubemap in place"
       + (("; Cube A, volume, keyboard" + (" and video" if input_probes.get("_video") else "") + " too")
          if inputs_path else "")
-      + ("; Volume A too" if volume_path else ""))
+      + ("; Volume A too" if volume_path else "")
+      + ("; GLSL corner cases too" if glsl_path else ""))

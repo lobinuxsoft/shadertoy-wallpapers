@@ -219,7 +219,7 @@ mod tests {
         // SCENE_EXTRA: one more shader file (any format the app imports, such as a bookmark
         // file), built as `extra`, for trying a real shader by hand.
         let extra = std::env::var_os("SCENE_EXTRA").map(PathBuf::from);
-        for name in ["single", "multipass", "inputs", "volume"].into_iter().chain(extra.as_ref().map(|_| "extra")) {
+        for name in ["single", "multipass", "inputs", "volume", "glsl"].into_iter().chain(extra.as_ref().map(|_| "extra")) {
             let shader = if name == "extra" {
                 let text = std::fs::read_to_string(extra.as_ref().unwrap()).unwrap();
                 let value: serde_json::Value = serde_json::from_str(&text).unwrap();

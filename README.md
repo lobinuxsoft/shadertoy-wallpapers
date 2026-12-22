@@ -177,6 +177,19 @@ app/tests/preview/run.sh                  # vista previa WebGL en WebKitGTK
 app/tests/browser/run.sh                  # botón de la ventana y marcador, contra un Shadertoy falso
 ```
 
+```bash
+app/tests/layout/run.sh                   # la ventana de la app en varios tamaños, sin desbordes
+app/tests/corpus/run.sh                   # cuántos shaders reales de Shadertoy compilan con qsb
+```
+
+`app/tests/corpus/run.sh` sin argumentos toma prestados los 267 shaders de Shadertoy de una sola
+pasada que trae kde-shader-wallpaper (no se suman a este repo) y compila los 267. La conversión
+cubre lo que WebGL acepta y GLSL 4.40 no: nombres de variables de Shadertoy usados como
+parámetros o redefinidos con `#define` (`float f(vec3 iResolution)`), palabras que en 4.40 son
+reservadas (`sampler`, `buffer`, `shared`…), `#define EPS.001`, líneas `#extension`,
+`gl_FragCoord` y canales sin nada conectado. Las pruebas lo verifican con
+`app/src-tauri/tests/fixtures/glsl.json`.
+
 `cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a
 `browser_import`, y sólo desde shadertoy.com.
 

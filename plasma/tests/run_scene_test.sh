@@ -19,6 +19,10 @@ frames=${FRAMES:-60}
 
 qml=$(command -v qml || true)
 [ -n "$qml" ] || qml=/usr/lib/qt6/bin/qml
+# One thread for the GUI and the rendering: the test steps the scene on each shown frame, and
+# with a render thread two steps can land before one render, which merges them.
+export QSG_RENDER_LOOP=basic
+
 render() {
     local run=("$qml" plasma/tests/SceneTest.qml -- "$1" "$frames" "$2" "${3:-1}")
     if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
@@ -35,6 +39,8 @@ render "$out/inputs/scene.json" "$out/inputs.png"
 python3 plasma/tests/check_inputs.py "$out/inputs.png"
 render "$out/volume/scene.json" "$out/volume.png"
 python3 plasma/tests/check_volume.py "$out/volume.png"
+render "$out/glsl/scene.json" "$out/glsl.png"
+python3 plasma/tests/check_glsl.py "$out/glsl.png"
 
 # Left alone, a scene with buffers must not redraw: the plugin steps it at its FPS limit.
 idle=("$qml" plasma/tests/IdleTest.qml -- "$out/multipass/scene.json")

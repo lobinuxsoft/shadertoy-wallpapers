@@ -10,7 +10,8 @@ Item {
 
     property var scene: null
     property var input: null
-    readonly property string kind: input ? input.kind : ""
+    /// "none" for a channel with nothing connected: it reads black, as on Shadertoy.
+    readonly property string kind: input ? input.kind : "none"
 
     readonly property var texture: kind === "buffer"
         ? (scene && scene.buffers[input.buffer]) || null
@@ -25,10 +26,13 @@ Item {
             ? Qt.vector3d(scene.cubeFaceSize, scene.cubeFaceSize, 1)
             : kind === "volumebuffer" && scene
                 ? Qt.vector3d(scene.volumeSize, scene.volumeSize, scene.volumeSize)
-                : (loader.item ? loader.item.resolution : Qt.vector3d(0, 0, 0))
+                : kind === "none"
+                    ? Qt.vector3d(0, 0, 0)
+                    : (loader.item ? loader.item.resolution : Qt.vector3d(0, 0, 0))
 
     /// Fixed textures with nothing in them: what a wallpaper gets from inputs it cannot have.
-    readonly property var blankSize: ({ "keyboard": Qt.size(256, 3), "audio": Qt.size(512, 2), "blank": Qt.size(1, 1) })
+    readonly property var blankSize: ({ "keyboard": Qt.size(256, 3), "audio": Qt.size(512, 2), "blank": Qt.size(1, 1),
+                                        "none": Qt.size(1, 1) })
 
     width: 1
     height: 1
@@ -36,7 +40,7 @@ Item {
 
     Loader {
         id: loader
-        active: ["texture", "volume", "cubemap", "video", "keyboard", "audio", "blank"].includes(channel.kind)
+        active: ["texture", "volume", "cubemap", "video", "keyboard", "audio", "blank", "none"].includes(channel.kind)
         sourceComponent: channel.kind === "cubemap" ? cubemapComponent
             : channel.kind === "video" ? videoComponent
             : channel.kind in channel.blankSize ? blankComponent

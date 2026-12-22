@@ -142,6 +142,8 @@ export default function App() {
       if (!shader.unsupported) setStatus(`La vista previa no compila: ${log}`);
     } else {
       setPreviewNote("");
+      if (preview.missing.length > 0 && !shader.unsupported)
+        setStatus(`La vista previa dibuja sin ${preview.missing.join(", ")}: ese canal queda en negro. Podés elegir una imagen propia abajo.`);
     }
   };
 

@@ -100,6 +100,8 @@ export class Preview {
   private buffers = new Map<string, Target>();
   private cube: Target | null = null;
   private volume: Target | null = null;
+  /** Media the last load could not read; their channels read black. */
+  missing: string[] = [];
   private pictures = new Map<string, Picture>();
   private blanks = new Map<string, WebGLTexture>();
   private bufferFormat: { internal: number; type: number };
@@ -236,9 +238,15 @@ export class Preview {
   }
 
   private source(common: string, pass: Pass): string {
-    const samplers = pass.inputs.map((i) => `uniform ${samplerType(i)} iChannel${i.channel};`).join("\n");
-    // `#version` may only appear first; the header owns it.
-    const strip = (code: string) => code.replace(/^[ \t]*#version.*$/gm, "");
+    // All four channels are declared, as on Shadertoy: code may read one with nothing connected.
+    const samplers = [0, 1, 2, 3]
+      .map((c) => {
+        const input = pass.inputs.find((i) => i.channel === c);
+        return `uniform ${input ? samplerType(input) : "sampler2D"} iChannel${c};`;
+      })
+      .join("\n");
+    // `#version` may only appear first and `#extension` before any code; the header owns both.
+    const strip = (code: string) => code.replace(/^[ \t]*#(version|extension)\b.*$/gm, "");
     let main: string;
     if (pass.kind === "cubemap") {
       // Same face directions as OpenGL's cubemap lookup (and the plugin's Cube A).
@@ -321,9 +329,18 @@ ${main}`;
       if (!input.media?.length) continue;
       wanted.set(this.pictureKey(input), input);
     }
+    this.missing = [];
     await Promise.all(
       [...wanted].map(async ([key, input]) => {
-        const picture = await this.loadPicture(input, loadMedia);
+        let picture: Picture;
+        try {
+          picture = await this.loadPicture(input, loadMedia);
+        } catch (e) {
+          // One picture that can't be had leaves its channel black, as Shadertoy does while a
+          // texture loads; the rest of the shader still draws.
+          if (generation === this.generation) this.missing.push(`${(input.media ?? [])[0]} (${e})`);
+          return;
+        }
         if (generation !== this.generation) {
           this.gl.deleteTexture(picture.texture);
           picture.video?.pause();
@@ -512,7 +529,13 @@ ${main}`;
       return resolution;
     } else {
       const picture = this.pictures.get(this.pictureKey(input));
-      if (!picture) return resolution;
+      if (!picture) {
+        // Not the texture this unit last held: that one may be the pass's own output.
+        if (input.kind === "cubemap") gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
+        else if (input.kind === "volume") gl.bindTexture(gl.TEXTURE_3D, null);
+        else gl.bindTexture(gl.TEXTURE_2D, this.blank("blank"));
+        return resolution;
+      }
       target = picture.target;
       gl.bindTexture(target, picture.texture);
       if (picture.video && picture.video.readyState >= 2) {
@@ -592,6 +615,13 @@ ${main}`;
     for (const input of compiled.pass.inputs) {
       resolutions.set(this.bindInput(input.channel, input), input.channel * 3);
       gl.uniform1i(this.uniform(compiled, `iChannel${input.channel}`), input.channel);
+    }
+    // A channel with nothing connected reads black, not whatever texture its unit last held.
+    for (let channel = 0; channel < 4; channel++) {
+      if (compiled.pass.inputs.some((i) => i.channel === channel)) continue;
+      gl.activeTexture(gl.TEXTURE0 + channel);
+      gl.bindTexture(gl.TEXTURE_2D, this.blank("blank"));
+      gl.uniform1i(this.uniform(compiled, `iChannel${channel}`), channel);
     }
     gl.uniform3fv(this.uniform(compiled, "iChannelResolution"), resolutions);
   }
