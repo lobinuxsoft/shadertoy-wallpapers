@@ -419,6 +419,29 @@ fn media_src(src: &str, what: &str) -> std::result::Result<String, String> {
     })
 }
 
+/// The kind of an input. Shadertoy's own page can list a buffer, Cube A or the keyboard as a
+/// "texture" whose file is a placeholder picture under `/media/previz/` (`buffer00.png` is
+/// Buffer A, `buffer01.png` Buffer B…), so those placeholders and the buffers' fixed ids say
+/// what the input really is, whatever its type says.
+fn effective_type<'a>(raw: &'a RawInput, id: &str) -> std::result::Result<&'a str, String> {
+    if let Some(name) = raw.src.rsplit('/').next().filter(|_| raw.src.contains("/media/previz/")) {
+        let stem = name.split('.').next().unwrap_or_default();
+        return match stem.trim_end_matches(|c: char| c.is_ascii_digit()) {
+            "buffer" => Ok("buffer"),
+            "cubemap" => Ok("cubemap"),
+            "keyboard" => Ok("keyboard"),
+            "webcam" => Ok("webcam"),
+            "mic" | "music" | "musicstream" | "sound" => Ok("music"),
+            "volume" => Err("usa un buffer de volumen (Volume A)".into()),
+            _ => Err(format!("usa una entrada de Shadertoy desconocida ({})", name.chars().take(40).collect::<String>())),
+        };
+    }
+    if raw.ctype == "texture" && known_buffer(id).is_some() {
+        return Ok("buffer");
+    }
+    Ok(raw.ctype.as_str())
+}
+
 fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<Input, String> {
     if raw.channel > 3 {
         return Err("usa un canal de entrada inválido".into());
@@ -431,7 +454,8 @@ fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<In
     let wrap = if text(&raw.sampler.wrap) == "repeat" { Wrap::Repeat } else { Wrap::Clamp };
     let vflip_text = text(&raw.sampler.vflip);
     let id = id_string(&raw.id);
-    let (kind, buffer, media, default_vflip) = match raw.ctype.as_str() {
+    let ctype = effective_type(raw, &id)?;
+    let (kind, buffer, media, default_vflip) = match ctype {
         "buffer" => {
             let letter = outputs
                 .iter()
@@ -542,6 +566,47 @@ pub(crate) mod tests {
         assert_eq!(shaders.len(), 2);
         assert_eq!(shaders[0].program, parse(api).program);
         assert_eq!(shaders[0].url, "https://www.shadertoy.com/view/tstMPS");
+    }
+
+    /// Shadertoy's page can list buffers, Cube A and the keyboard as textures whose file is a
+    /// placeholder under /media/previz/; they read the same as their real types.
+    #[test]
+    fn previz_placeholders_are_their_real_inputs() {
+        let api = include_str!("../tests/fixtures/multipass.json");
+        let value: Value = serde_json::from_str(api).unwrap();
+        let mut site = value["Shader"].clone();
+        for pass in site["renderpass"].as_array_mut().unwrap() {
+            for input in pass["inputs"].as_array_mut().unwrap() {
+                if input["ctype"] == "buffer" {
+                    let letter = match input["id"].to_string().trim_matches('"') {
+                        "257" | "4dXGR8" => 0,
+                        "258" | "XsXGR8" => 1,
+                        "259" | "4sXGR8" => 2,
+                        _ => 3,
+                    };
+                    input["ctype"] = "texture".into();
+                    input["src"] = format!("/media/previz/buffer0{letter}.png").into();
+                    input["id"] = format!("x{letter}").into();
+                }
+            }
+        }
+        let shader = parse_json(&site.to_string()).unwrap().remove(0);
+        assert_eq!(shader.unsupported, None);
+        assert_eq!(shader.program, parse(api).program);
+
+        let keyboard = |src: &str| {
+            let raw = RawInput {
+                id: Value::Null,
+                src: src.to_owned(),
+                ctype: "texture".into(),
+                channel: 0,
+                sampler: RawSampler::default(),
+            };
+            input(&raw, &[]).map(|i| i.kind)
+        };
+        assert_eq!(keyboard("/media/previz/keyboard.png"), Ok(InputKind::Keyboard));
+        assert_eq!(keyboard("/media/previz/cubemap00.png"), Ok(InputKind::Cubebuffer));
+        assert!(keyboard("/media/previz/volume00.png").is_err());
     }
 
     #[test]
