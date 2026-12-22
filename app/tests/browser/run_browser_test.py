@@ -20,6 +20,7 @@ import pathlib
 import socketserver
 import sys
 import threading
+import urllib.parse
 
 import gi
 
@@ -64,6 +65,15 @@ const SHADER = {json.dumps(single)};
 let gShaderToy = {{ mInfo: SHADER.info, mEffect: {{ exportToJSON: () => SHADER.renderpass }} }};
 setTimeout(() => document.title = "LOADED", 1500);
 </script></body></html>""",
+    # Today's pages keep the player inside a closure: no global to read.
+    "/view/tstMPS?closure=1": f"""<!doctype html><html><body><canvas id="demogl"></canvas><script>
+(() => {{
+  const SHADER = {json.dumps(multipass)};
+  const player = {{ exportToJSON: () => SHADER }};
+  {LOAD_PICTURES}
+}})();
+setTimeout(() => document.title = "LOADED", 1500);
+</script></body></html>""",
     "/signin": """<!doctype html><html><body><form></form><script>
 setTimeout(() => { document.title = "LOADED"; null.boom(); }, 1500);
 </script></body></html>""",
@@ -71,6 +81,7 @@ setTimeout(() => { document.title = "LOADED"; null.boom(); }, 1500);
 
 calls = []
 downloads = []
+posts = []
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -99,6 +110,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/call":
             calls.append(json.loads(body))
             self.send(b"{}", "application/json")
+        elif self.path == "/shadertoy":
+            # What the real page asks for when it opens: s={"shaders":[id]}&nt=1&nl=1&np=1
+            form = urllib.parse.parse_qs(body.decode())
+            wanted = json.loads(form["s"][0])["shaders"]
+            known = {"tstMPS": multipass, "tstONE": single}
+            posts.append(form)
+            self.send(json.dumps([known[i] for i in wanted if i in known]).encode(), "application/json")
         elif self.path == "/download":
             downloads.append(json.loads(body))
             self.send(b"{}", "application/json")
@@ -122,7 +140,7 @@ window.__TAURI_INTERNALS__ = { invoke: async (cmd, args) => {
 HTMLAnchorElement.prototype.click = async function () {
   if (!this.download) return;
   const text = await (await fetch(this.href)).text();
-  await fetch("/download", { method: "POST", body: JSON.stringify({ name: this.download, text, at: location.pathname }) });
+  await fetch("/download", { method: "POST", body: JSON.stringify({ name: this.download, text, at: location.pathname + location.search }) });
   document.title = "DOWNLOADED";
 };
 """
@@ -138,7 +156,7 @@ window.add(view)
 window.show_all()
 
 queue = ["/view/tstMPS", "/view/tstONE", "/signin"]
-bookmark_queue = ["/view/tstMPS", "/view/tstONE"]
+bookmark_queue = ["/view/tstMPS", "/view/tstONE", "/view/tstMPS?closure=1"]
 buttons = {}
 phase = {"bookmark": False}
 
@@ -220,6 +238,13 @@ else:
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if out:
         out.write_text(mps_file["text"])
+closure_file = saved.get("/view/tstMPS?closure=1")
+if not closure_file or json.loads(closure_file["text"])["shader"]["info"]["id"] != "tstMPS":
+    failures.append("bookmark: no file from a page whose player is in a closure")
+elif len(json.loads(closure_file["text"])["media"]) != 7:
+    failures.append("bookmark: closure page file lacks the cached pictures")
+if len(posts) != 1 or posts[0].get("nt") != ["1"]:
+    failures.append(f"bookmark: expected exactly one POST /shadertoy like the page's own, got {posts}")
 one_file = saved.get("/view/tstONE")
 if not one_file or json.loads(one_file["text"])["shader"]["info"]["id"] != "tstONE":
     failures.append("bookmark: no file from the let-global page")
@@ -227,5 +252,5 @@ if not one_file or json.loads(one_file["text"])["shader"]["info"]["id"] != "tstO
 if failures:
     print("\n".join(failures))
     sys.exit(1)
-print("ok: window button and bookmark both find the shader both ways, with its 7 pictures; "
-      "no button on other pages; page errors reach the app")
+print("ok: window button finds the shader both ways; the bookmark too, and on a closure-only page "
+      "it asks /shadertoy once as the page does; 7 pictures each; no button on other pages; page errors reach the app")

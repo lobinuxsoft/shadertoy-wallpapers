@@ -3,10 +3,12 @@
 // reads, as `<id>.shadertoy-wallpapers.json`, which the app imports from the Archivo tab.
 //
 // It runs in the user's normal browser, where shadertoy.com works as usual: no embedded
-// browser, no Cloudflare trouble. Like the app's own window, it reads what the page holds:
-// the player's export (`gShaderToy`). Pictures come from the browser cache when they are
-// there. If Shadertoy changes its page, this and src-tauri/src/browser/inject.js are the two
-// readers to adjust.
+// browser, no Cloudflare trouble. It first looks for the page's player object (`gShaderToy`),
+// as older pages had it. Current pages keep their code inside a closure, so then it asks
+// Shadertoy for the shader the same way the page itself does when it opens (POST /shadertoy,
+// with the browser's own session), once, on the user's click. Pictures come from the browser
+// cache when they are there. If Shadertoy changes its page, this and
+// src-tauri/src/browser/inject.js are the two readers to adjust.
 //
 // Kept free of `//` comments inside the code: some browsers put a bookmark on one line.
 
@@ -14,19 +16,39 @@ const SOURCE = `(async () => {
   const say = (text) => alert("Shadertoy Wallpapers: " + text);
   try {
     const match = location.pathname.match(/^\\/(?:view|embed)\\/([A-Za-z0-9]{6})/);
-    const player = typeof gShaderToy !== "undefined" ? gShaderToy : window.gShaderToy;
     const onShadertoy = /(^|\\.)shadertoy\\.com$/.test(location.hostname) || window.__shadertoyWallpapersTest;
-    if (!onShadertoy || !match || !player) {
-      say("abrí la página de un shader en shadertoy.com, esperá a que cargue y tocá el marcador de nuevo.");
+    if (!onShadertoy || !match) {
+      say("abrí la página de un shader en shadertoy.com y tocá el marcador ahí.");
       return;
     }
+    const id = match[1];
+    const isShader = (s) => s && s.info && s.info.id === id && Array.isArray(s.renderpass);
     let shader = null;
-    try { shader = player.exportToJSON(); } catch (e) {}
-    if (!shader || !Array.isArray(shader.renderpass)) {
-      shader = { info: player.mInfo, renderpass: player.mEffect.exportToJSON() };
+    const player = typeof gShaderToy !== "undefined" ? gShaderToy : window.gShaderToy;
+    if (player) {
+      try { shader = player.exportToJSON(); } catch (e) {}
+      if (!isShader(shader)) {
+        try { shader = { info: player.mInfo, renderpass: player.mEffect.exportToJSON() }; } catch (e) {}
+      }
     }
-    if (!shader.info || shader.info.id !== match[1]) {
-      say("la página todavía no terminó de cargar el shader. Probá de nuevo en unos segundos.");
+    if (!isShader(shader)) {
+      const body = "s=" + encodeURIComponent(JSON.stringify({ shaders: [id] })) + "&nt=1&nl=1&np=1";
+      const response = await fetch("/shadertoy", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      if (!response.ok) {
+        say("Shadertoy no devolvió el shader (" + response.status + "). Probá con Pegar código en la app.");
+        return;
+      }
+      const answer = await response.json();
+      const list = Array.isArray(answer) ? answer : [answer && answer.Shader ? answer.Shader : answer];
+      shader = list.find(isShader) || null;
+    }
+    if (!isShader(shader)) {
+      say("no encontré el shader en la página. Probá con Pegar código en la app.");
       return;
     }
     const paths = new Set();
@@ -57,7 +79,7 @@ const SOURCE = `(async () => {
     const file = new Blob([JSON.stringify({ shadertoyWallpapers: 1, shader, media })], { type: "application/json" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = match[1] + ".shadertoy-wallpapers.json";
+    link.download = id + ".shadertoy-wallpapers.json";
     document.body.appendChild(link);
     link.click();
     link.remove();

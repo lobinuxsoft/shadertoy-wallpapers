@@ -345,6 +345,10 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
                 flag("usa un buffer cubemap (Cube A)");
                 continue;
             }
+            "volume" => {
+                flag("usa un buffer de volumen (Volume A)");
+                continue;
+            }
             _ => {
                 flag("tiene una pasada de un tipo desconocido");
                 continue;
