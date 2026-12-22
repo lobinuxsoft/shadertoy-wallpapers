@@ -27,6 +27,10 @@ Item {
                                               Math.max(1, Math.round(height * pixelRatio)))
     readonly property var passes: description && Array.isArray(description.passes) ? description.passes : []
     readonly property var imagePass: passes.find(p => p.kind === "image") || null
+    readonly property var cubePass: passes.find(p => p.kind === "cubemap") || null
+    /// Shadertoy draws Cube A at 1024 x 1024 per face.
+    property int cubeFaceSize: 1024
+    readonly property var cubeBuffer: cubeLoader.item ? cubeLoader.item.output : null
 
     /// Output of each buffer that exists, by letter.
     readonly property var buffers: ({
@@ -40,6 +44,7 @@ Item {
                                     bufferB.item ? bufferB.item.effect : null,
                                     bufferC.item ? bufferC.item.effect : null,
                                     bufferD.item ? bufferD.item.effect : null,
+                                    cubeLoader.item ? cubeLoader.item.effect : null,
                                     image.effect].filter(e => e !== null)
     readonly property bool failed: effects.some(e => e.status === ShaderEffect.Error)
     readonly property string log: effects.filter(e => e.status === ShaderEffect.Error)
@@ -97,6 +102,14 @@ Item {
         active: root.bufferPass("D") !== null
         sourceComponent: Component {
             BufferPass { scene: root; letter: "D" }
+        }
+    }
+
+    Loader {
+        id: cubeLoader
+        active: root.cubePass !== null
+        sourceComponent: Component {
+            CubePass { scene: root }
         }
     }
 

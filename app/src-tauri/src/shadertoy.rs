@@ -135,7 +135,10 @@ pub fn validate_media(path: &str) -> Result<()> {
         .ok_or_else(|| Error::InvalidMedia(path.to_owned()))?;
     let (stem, ext) = name.rsplit_once('.').ok_or_else(|| Error::InvalidMedia(path.to_owned()))?;
     let stem_ok = !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
-    let ext_ok = matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg");
+    let ext_ok = matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "bin" | "webm" | "ogv" | "mp4" | "m4v"
+    );
     if stem_ok && ext_ok { Ok(()) } else { Err(Error::InvalidMedia(path.to_owned())) }
 }
 
@@ -331,6 +334,7 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
     let mut common = String::new();
     let mut image: Option<Pass> = None;
     let mut buffers: Vec<Pass> = Vec::new();
+    let mut cube: Option<Pass> = None;
     for (index, pass) in passes.iter().enumerate() {
         let kind = match pass.kind.as_str() {
             "common" => {
@@ -341,10 +345,7 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
             "sound" => continue,
             "image" => PassKind::Image,
             "buffer" => PassKind::Buffer,
-            "cubemap" => {
-                flag("usa un buffer cubemap (Cube A)");
-                continue;
-            }
+            "cubemap" => PassKind::Cubemap,
             "volume" => {
                 flag("usa un buffer de volumen (Volume A)");
                 continue;
@@ -358,7 +359,7 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
         for raw in &pass.inputs {
             match input(raw, &outputs) {
                 Ok(i) => inputs.push(i),
-                Err(reason) => flag(reason),
+                Err(reason) => flag(&reason),
             }
         }
         inputs.sort_by_key(|i| i.channel);
@@ -375,10 +376,18 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
             PassKind::Image => flag("tiene más de una pasada Image"),
             PassKind::Buffer if built.buffer.is_some() => buffers.push(built),
             PassKind::Buffer => {}
+            PassKind::Cubemap if cube.is_none() => cube = Some(built),
+            PassKind::Cubemap => flag("tiene más de un buffer cubemap"),
         }
     }
 
     buffers.sort_by_key(|p| p.buffer);
+    let reads_cube = buffers.iter().chain(image.iter()).chain(cube.iter())
+        .flat_map(|p| &p.inputs)
+        .any(|i| i.kind == InputKind::Cubebuffer);
+    if reads_cube && cube.is_none() {
+        flag("lee un buffer cubemap que no existe");
+    }
     // A buffer nobody reads is still drawn on Shadertoy, so it is kept: it may read itself.
     for pass in buffers.iter().chain(image.as_ref()) {
         for i in &pass.inputs {
@@ -392,13 +401,27 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
     if image.is_none() {
         flag("no tiene pasada Image");
     }
-    let passes = buffers.into_iter().chain(image).collect();
+    // Shadertoy's order: Buffer A to D, then Cube A, then Image.
+    let passes = buffers.into_iter().chain(cube).chain(image).collect();
     (Description { version: VERSION, common, passes }, unsupported)
 }
 
-fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<Input, &'static str> {
+/// A media path as the app keeps it: the site's own address turned into its path, and checked.
+/// The error names the path, so a report shows which file the app could not take.
+fn media_src(src: &str, what: &str) -> std::result::Result<String, String> {
+    let path = src
+        .strip_prefix("https://www.shadertoy.com")
+        .or_else(|| src.strip_prefix("https://shadertoy.com"))
+        .unwrap_or(src);
+    validate_media(path).map(|()| path.to_owned()).map_err(|_| {
+        let shown = if path.is_empty() { "sin ruta".to_owned() } else { path.chars().take(80).collect() };
+        format!("usa {what} que no se puede bajar ({shown})")
+    })
+}
+
+fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<Input, String> {
     if raw.channel > 3 {
-        return Err("usa un canal de entrada inválido");
+        return Err("usa un canal de entrada inválido".into());
     }
     let filter = match text(&raw.sampler.filter).as_str() {
         "nearest" => Filter::Nearest,
@@ -420,27 +443,32 @@ fn input(raw: &RawInput, outputs: &[(String, Buffer)]) -> std::result::Result<In
             (InputKind::Buffer, Some(letter), Vec::new(), true)
         }
         "texture" => {
-            validate_media(&raw.src).map_err(|_| "usa una textura que no se puede bajar")?;
-            (InputKind::Texture, None, vec![raw.src.clone()], true)
+            let src = media_src(&raw.src, "una textura")?;
+            (InputKind::Texture, None, vec![src], true)
+        }
+        "cubemap" if raw.src.starts_with("/media/previz/") || id == "41" || id == "4dX3Rr" => {
+            (InputKind::Cubebuffer, None, Vec::new(), false)
         }
         "cubemap" => {
-            if raw.src.starts_with("/media/previz/") || id == "41" || id == "4dX3Rr" {
-                return Err("usa un buffer cubemap (Cube A)");
-            }
-            validate_media(&raw.src).map_err(|_| "usa un cubemap que no se puede bajar")?;
-            let faces = cube_faces(&raw.src);
-            if faces.iter().any(|f| validate_media(f).is_err()) {
-                return Err("usa un cubemap que no se puede bajar");
+            let src = media_src(&raw.src, "un cubemap")?;
+            let faces = cube_faces(&src);
+            for face in &faces {
+                media_src(face, "un cubemap")?;
             }
             (InputKind::Cubemap, None, faces, false)
         }
-        "keyboard" => return Err("usa el teclado"),
-        "video" => return Err("usa video"),
-        "music" | "musicstream" => return Err("usa música"),
-        "webcam" => return Err("usa la cámara"),
-        "mic" => return Err("usa el micrófono"),
-        "volume" => return Err("usa texturas 3D"),
-        _ => return Err("usa una entrada desconocida"),
+        "keyboard" => (InputKind::Keyboard, None, Vec::new(), false),
+        "music" | "musicstream" | "mic" => (InputKind::Audio, None, Vec::new(), false),
+        "webcam" => (InputKind::Blank, None, Vec::new(), true),
+        "video" => {
+            let src = media_src(&raw.src, "un video")?;
+            (InputKind::Video, None, vec![src], true)
+        }
+        "volume" => {
+            let src = media_src(&raw.src, "una textura 3D")?;
+            (InputKind::Volume, None, vec![src], false)
+        }
+        other => return Err(format!("usa una entrada desconocida ({})", other.chars().take(20).collect::<String>())),
     };
     let vflip = match vflip_text.as_str() {
         "true" => true,
@@ -497,9 +525,10 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn keyboard_is_flagged() {
+    fn keyboard_is_an_input() {
         let s = parse(include_str!("../tests/fixtures/keyboard.json"));
-        assert_eq!(s.unsupported.as_deref(), Some("usa el teclado"));
+        assert_eq!(s.unsupported, None);
+        assert_eq!(s.program.passes[0].inputs[0].kind, InputKind::Keyboard);
     }
 
     #[test]
@@ -558,5 +587,12 @@ pub(crate) mod tests {
         assert!(validate_media("/media/a/../../etc/passwd.png").is_err());
         assert!(validate_media("https://evil.example/x.png").is_err());
         assert!(validate_media("/media/a/x.gif").is_err());
+        assert!(validate_media("/media/a/0c7b.bin").is_ok());
+        assert!(validate_media("/media/a/0c7b.webm").is_ok());
+        assert_eq!(media_src("https://www.shadertoy.com/media/a/0c7b.png", "una textura").unwrap(), "/media/a/0c7b.png");
+        assert_eq!(
+            media_src("/media/b/x.gif", "una textura").unwrap_err(),
+            "usa una textura que no se puede bajar (/media/b/x.gif)"
+        );
     }
 }

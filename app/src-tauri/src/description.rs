@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "lowercase")]
 pub enum PassKind {
     Buffer,
+    /// Shadertoy's "Cube A": draws the six faces of a cubemap each frame, read by other passes.
+    Cubemap,
     Image,
 }
 
@@ -42,6 +44,19 @@ pub enum InputKind {
     Texture,
     /// Six pictures, one per face, in the order +X, -X, +Y, -Y, +Z, -Z.
     Cubemap,
+    /// The output of the "Cube A" pass.
+    Cubebuffer,
+    /// A 3D texture: one Shadertoy `.bin` volume file.
+    Volume,
+    /// A looping video, without sound.
+    Video,
+    /// Shadertoy's keyboard texture (256 x 3). A wallpaper gets no keys, so it stays at rest.
+    Keyboard,
+    /// Music, a sound stream or the microphone: a wallpaper plays no sound, so the spectrum
+    /// and wave texture (512 x 2) stay silent.
+    Audio,
+    /// The webcam: a black picture.
+    Blank,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

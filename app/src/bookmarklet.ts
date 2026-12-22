@@ -57,7 +57,7 @@ const SOURCE = `(async () => {
         const kind = input.ctype || input.type;
         const src = input.src || input.filepath;
         if (typeof src !== "string" || !src.startsWith("/media/a/")) continue;
-        if (kind === "texture") paths.add(src);
+        if (kind === "texture" || kind === "volume" || kind === "video") paths.add(src);
         if (kind === "cubemap") {
           paths.add(src);
           const dot = src.lastIndexOf(".");

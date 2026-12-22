@@ -92,7 +92,7 @@
     return candidates.find((c) => looksLikeShader(c) && c.info.id === id) || null;
   };
 
-  /** Picture paths the shader reads, cubemap faces included (`name_1.jpg` … `name_5.jpg`). */
+  /** Media paths the shader reads (pictures, volumes, videos), cubemap faces included (`name_1.jpg` … `name_5.jpg`). */
   const mediaPaths = (shader) => {
     const paths = new Set();
     for (const pass of shader.renderpass || []) {
@@ -100,7 +100,7 @@
         const kind = input.ctype || input.type;
         const src = input.src || input.filepath;
         if (typeof src !== "string" || !src.startsWith("/media/a/")) continue;
-        if (kind === "texture") paths.add(src);
+        if (kind === "texture" || kind === "volume" || kind === "video") paths.add(src);
         if (kind === "cubemap") {
           paths.add(src);
           const dot = src.lastIndexOf(".");

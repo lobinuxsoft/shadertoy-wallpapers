@@ -20,14 +20,22 @@ from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
 page_dir, program_path, media_dir = (pathlib.Path(a).resolve() for a in sys.argv[1:4])
 frames = int(sys.argv[4]) if len(sys.argv) > 4 else 60
-query = urllib.parse.urlencode(
-    {"program": program_path.read_text(), "media": media_dir.as_uri(), "frames": frames}
-)
+# The inputs fixture (Cube A, volume, keyboard, video, sound, webcam) when its program is given.
+inputs_path = pathlib.Path(sys.argv[5]).resolve() if len(sys.argv) > 5 else None
+INPUT_PROBES = [["cube +X", 1 / 24, 0.5], ["cube +Y", 3 / 24, 0.5], ["cube -Z", 5 / 24, 0.5],
+                ["volume texelFetch", 0.37, 0.8], ["volume texture", 0.37, 0.2],
+                ["keyboard", 0.62, 0.5], ["video", 0.87, 0.5]]
+
+
+def page_query(program, probes):
+    return urllib.parse.urlencode({"program": program.read_text(), "media": media_dir.as_uri(),
+                                   "frames": frames, "probes": json.dumps(probes)})
 
 window = Gtk.OffscreenWindow()
 view = WebKit2.WebView()
 settings = view.get_settings()
 settings.set_allow_file_access_from_file_urls(True)
+settings.set_enable_write_console_messages_to_stdout(True)
 settings.set_allow_universal_access_from_file_urls(True)
 settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
 view.set_size_request(320, 160)
@@ -45,20 +53,26 @@ def on_title(view, _param):
 
 
 def timeout():
-    result["error"] = "timed out"
+    result["error"] = f"timed out (title: {(view.get_title() or '')[:200]})"
     Gtk.main_quit()
+    return False
 
 
 view.connect("notify::title", on_title)
-GLib.timeout_add_seconds(60, timeout)
-view.load_uri((page_dir / "index.html").as_uri() + "?" + query)
-Gtk.main()
+def render(program, probes):
+    result.clear()
+    timer = GLib.timeout_add_seconds(60, timeout)
+    view.load_uri((page_dir / "index.html").as_uri() + "?" + page_query(program, probes))
+    Gtk.main()
+    GLib.source_remove(timer) if "error" not in result else None
+    if "error" in result:
+        print("preview failed:", result["error"])
+        sys.exit(1)
+    return dict(result["probes"], _video=result.get("video"))
 
-if "error" in result:
-    print("preview failed:", result["error"])
-    sys.exit(1)
 
-probes = result["probes"]
+probes = render(program_path, [])
+input_probes = render(inputs_path, INPUT_PROBES) if inputs_path else {}
 failures = []
 
 
@@ -89,7 +103,20 @@ for face in (2, 3):
         failures.append(f"cube {face} middle: got {middle}, expected a shade of {faces[face]}")
 expect("ref top", (16, 255, 128), 3)
 
+# Inputs: Cube A faces by direction, the 4x4x4 volume voxel (1, 2, 3) = (64, 128, 192),
+# keyboard at rest (key 0) with its 256-wide resolution, the magenta test video.
+for name, expected in [("cube +X", (255, 0, 0)), ("cube +Y", (0, 255, 0)), ("cube -Z", (0, 0, 255)),
+                       ("volume texelFetch", (64, 128, 192)), ("volume texture", (64, 128, 192)),
+                       ("keyboard", (0, 255, 65)), ("video", (255, 0, 255))]:
+    if name == "video" and inputs_path and not input_probes.get("_video"):
+        print("note: this WebKitGTK plays no video at all, so the preview's video input was not checked")
+        continue
+    if inputs_path and not near(input_probes[name], expected, 16):
+        failures.append(f"inputs {name}: got {input_probes[name]}, expected {expected}")
+
 if failures:
     print("\n".join(failures))
     sys.exit(1)
-print(f"ok: preview counted {count:.0f} buffer renders over {frames} frames, texture and cubemap in place")
+print(f"ok: preview counted {count:.0f} buffer renders over {frames} frames, texture and cubemap in place"
+      + (("; Cube A, volume, keyboard" + (" and video" if input_probes.get("_video") else "") + " too")
+         if inputs_path else ""))

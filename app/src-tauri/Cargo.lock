@@ -3333,6 +3333,7 @@ dependencies = [
  "dirs",
  "futures",
  "keyring",
+ "png",
  "reqwest",
  "serde",
  "serde_json",

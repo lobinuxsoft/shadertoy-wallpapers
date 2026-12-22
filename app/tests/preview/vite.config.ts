@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 
 // Single-file build of the preview test page, loaded from file:// by run_preview_test.py.
 export default defineConfig({
-  root: __dirname,
+  root: import.meta.dirname,
   base: "./",
   build: {
     outDir: process.env.PREVIEW_TEST_OUT ?? "dist",

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tokio::fs;
 
 use crate::convert;
-use crate::description::{Description, Pass, PassKind};
+use crate::description::{Description, InputKind, Pass, PassKind};
 use crate::error::{Error, Result};
 use crate::media;
 use crate::qsb;
@@ -34,18 +34,20 @@ fn root() -> Result<PathBuf> {
     Ok(crate::paths::data_root()?.join("shaders"))
 }
 
-/// File stem for a pass: `image`, `bufferA` … `bufferD`.
+/// File stem for a pass: `image`, `cubeA`, `bufferA` … `bufferD`.
 pub fn pass_stem(pass: &Pass) -> String {
     match (pass.kind, pass.buffer) {
         (PassKind::Buffer, Some(b)) => format!("buffer{}", b.letter()),
+        (PassKind::Cubemap, _) => "cubeA".to_owned(),
         _ => "image".to_owned(),
     }
 }
 
-/// Name a person reads in an error: `Image`, `Buffer A` …
+/// Name a person reads in an error: `Image`, `Cube A`, `Buffer A` …
 pub fn pass_label(pass: &Pass) -> String {
     match (pass.kind, pass.buffer) {
         (PassKind::Buffer, Some(b)) => format!("Buffer {}", b.letter()),
+        (PassKind::Cubemap, _) => "Cube A".to_owned(),
         _ => "Image".to_owned(),
     }
 }
@@ -75,7 +77,14 @@ pub async fn build_scene(
             })?;
         let mut inputs = pass.inputs.clone();
         for input in &mut inputs {
-            input.media = input.media.iter().map(|m| local(m).and_then(|p| path_text(&p))).collect::<Result<_>>()?;
+            let mut files = Vec::with_capacity(input.media.len());
+            for m in &input.media {
+                let path = local(m)?;
+                // The plugin reads a volume as a 2D picture of its slices (see convert.rs).
+                let path = if input.kind == InputKind::Volume { media::volume_atlas(&path, dir).await? } else { path };
+                files.push(path_text(&path)?);
+            }
+            input.media = files;
         }
         passes.push(Pass {
             kind: pass.kind,
@@ -168,7 +177,7 @@ mod tests {
         let out = std::env::var_os("SCENE_OUT")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("shadertoy-wallpapers-test"));
-        for name in ["single", "multipass"] {
+        for name in ["single", "multipass", "inputs"] {
             let json = std::fs::read_to_string(fixtures.join(format!("{name}.json"))).unwrap();
             let shader = parse(&json);
             let dir = out.join(name);

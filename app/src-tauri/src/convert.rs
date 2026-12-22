@@ -93,6 +93,78 @@ vec4 texture(sampler2D atlas, vec3 d) {
 #define samplerCube sampler2D
 ";
 
+/// Qt Quick has no 3D textures either. The cache turns each Shadertoy volume into a 2D picture
+/// with its slices side by side (slice z at x = z * size), and these read it with wrap-around
+/// trilinear filtering, as Shadertoy's volumes are sampled. `PREFIX` is replaced with
+/// `texture` when the pass reads no cubemap (so shader code keeps calling `texture()`), and
+/// with `shadertoy_volume` when it does, since both overloads would take a sampler2D and a vec3.
+const VOLUME_HELPERS: &str = r"
+vec4 shadertoy_volume_texel(sampler2D atlas, ivec3 p) {
+    int n = textureSize(atlas, 0).y;
+    ivec3 q = ((p % n) + n) % n;
+    return texelFetch(atlas, ivec2(q.z * n + q.x, q.y), 0);
+}
+
+vec4 PREFIX(sampler2D atlas, vec3 uvw) {
+    float n = float(textureSize(atlas, 0).y);
+    vec3 q = uvw * n - 0.5;
+    ivec3 i = ivec3(floor(q));
+    vec3 f = q - floor(q);
+    vec4 c000 = shadertoy_volume_texel(atlas, i);
+    vec4 c100 = shadertoy_volume_texel(atlas, i + ivec3(1, 0, 0));
+    vec4 c010 = shadertoy_volume_texel(atlas, i + ivec3(0, 1, 0));
+    vec4 c110 = shadertoy_volume_texel(atlas, i + ivec3(1, 1, 0));
+    vec4 c001 = shadertoy_volume_texel(atlas, i + ivec3(0, 0, 1));
+    vec4 c101 = shadertoy_volume_texel(atlas, i + ivec3(1, 0, 1));
+    vec4 c011 = shadertoy_volume_texel(atlas, i + ivec3(0, 1, 1));
+    vec4 c111 = shadertoy_volume_texel(atlas, i + ivec3(1, 1, 1));
+    return mix(mix(mix(c000, c100, f.x), mix(c010, c110, f.x), f.y),
+               mix(mix(c001, c101, f.x), mix(c011, c111, f.x), f.y), f.z);
+}
+
+vec4 PREFIX(sampler2D atlas, vec3 uvw, float bias) {
+    return PREFIX(atlas, uvw);
+}
+
+vec4 PREFIXLod(sampler2D atlas, vec3 uvw, float lod) {
+    return PREFIX(atlas, uvw);
+}
+
+vec4 texelFetch(sampler2D atlas, ivec3 p, int lod) {
+    return shadertoy_volume_texel(atlas, p);
+}
+
+#define sampler3D sampler2D
+";
+
+/// The Cube A pass draws all six faces at once into a 3 x 2 picture laid out like the cubemap
+/// textures (see CUBE_HELPERS): each cell gets the direction OpenGL would give that texel.
+const FOOTER_CUBE: &str = r"
+
+void main() {
+    iChannelResolution[0] = ubuf.iChannelResolution0;
+    iChannelResolution[1] = ubuf.iChannelResolution1;
+    iChannelResolution[2] = ubuf.iChannelResolution2;
+    iChannelResolution[3] = ubuf.iChannelResolution3;
+    iChannelTime[0] = iChannelTime[1] = iChannelTime[2] = iChannelTime[3] = 0.0;
+    vec2 grid = qt_TexCoord0 * vec2(3.0, 2.0);
+    vec2 cell = min(floor(grid), vec2(2.0, 1.0));
+    float face = cell.x + cell.y * 3.0;
+    vec2 st = grid - cell;
+    vec2 c = st * 2.0 - 1.0;
+    vec3 dir;
+    if (face < 0.5) dir = vec3(1.0, -c.y, -c.x);
+    else if (face < 1.5) dir = vec3(-1.0, -c.y, c.x);
+    else if (face < 2.5) dir = vec3(c.x, 1.0, c.y);
+    else if (face < 3.5) dir = vec3(c.x, -1.0, -c.y);
+    else if (face < 4.5) dir = vec3(c.x, -c.y, 1.0);
+    else dir = vec3(-c.x, -c.y, -1.0);
+    vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+    mainCubemap(color, st * iResolution.xy, vec3(0.0), normalize(dir));
+    qt_FragColor = color;
+}
+";
+
 const FOOTER_START: &str = r"
 
 void main() {
@@ -121,24 +193,73 @@ const RENAMED_CALLS: &[(&str, &str)] = &[
 ];
 
 pub fn to_qt6(common: &str, pass: &Pass) -> String {
-    let mut out = String::with_capacity(HEADER.len() + common.len() + pass.code.len() + 2048);
+    let mut out = String::with_capacity(HEADER.len() + common.len() + pass.code.len() + 4096);
     out.push_str(HEADER);
     out.push_str(&samplers(&pass.inputs));
-    if pass.inputs.iter().any(|i| i.kind == InputKind::Cubemap) {
+    let cube = pass.inputs.iter().any(|i| matches!(i.kind, InputKind::Cubemap | InputKind::Cubebuffer));
+    let volumes: Vec<u8> = pass.inputs.iter().filter(|i| i.kind == InputKind::Volume).map(|i| i.channel).collect();
+    if cube {
         out.push_str(CUBE_HELPERS);
     }
+    if !volumes.is_empty() {
+        out.push_str(&VOLUME_HELPERS.replace("PREFIX", if cube { "shadertoy_volume" } else { "texture" }));
+    }
+    let clean_pass = |code: &str| {
+        let mut code = clean(code);
+        // With both kinds of 3D lookups in one pass, calls on a volume channel by name go to
+        // the volume functions; the texture() overload belongs to the cubemap.
+        if cube {
+            for channel in &volumes {
+                let name = format!("iChannel{channel}");
+                code = rename_sampler_call(&code, "texture", &name, "shadertoy_volume");
+                code = rename_sampler_call(&code, "textureLod", &name, "shadertoy_volumeLod");
+            }
+        }
+        code
+    };
     if !common.trim().is_empty() {
         out.push_str("\n// ---- Common ----\n");
-        out.push_str(&clean(common));
+        out.push_str(&clean_pass(common));
     }
     // Errors then point at the same lines as the Shadertoy editor.
     out.push_str("\n#line 1\n");
-    out.push_str(&clean(&pass.code));
-    out.push_str(FOOTER_START);
-    out.push_str(match pass.kind {
-        PassKind::Image => FOOTER_IMAGE,
-        PassKind::Buffer => FOOTER_BUFFER,
-    });
+    out.push_str(&clean_pass(&pass.code));
+    match pass.kind {
+        PassKind::Cubemap => out.push_str(FOOTER_CUBE),
+        PassKind::Image => {
+            out.push_str(FOOTER_START);
+            out.push_str(FOOTER_IMAGE);
+        }
+        PassKind::Buffer => {
+            out.push_str(FOOTER_START);
+            out.push_str(FOOTER_BUFFER);
+        }
+    }
+    out
+}
+
+/// `texture( iChannel1,` → `shadertoy_volume( iChannel1,`: only calls whose first argument is
+/// that channel by name.
+fn rename_sampler_call(code: &str, function: &str, sampler: &str, to: &str) -> String {
+    let is_ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(code.len());
+    let mut rest = code;
+    while let Some(pos) = rest.find(function) {
+        let (before, tail) = rest.split_at(pos);
+        let after = &tail[function.len()..];
+        let starts_word = !before.chars().next_back().is_some_and(is_ident)
+            && !(before.is_empty() && out.chars().next_back().is_some_and(is_ident));
+        let args = after.trim_start();
+        let matches = starts_word
+            && args.strip_prefix('(').is_some_and(|a| {
+                let a = a.trim_start();
+                a.strip_prefix(sampler).is_some_and(|r| !r.chars().next().is_some_and(is_ident))
+            });
+        out.push_str(before);
+        out.push_str(if matches { to } else { function });
+        rest = after;
+    }
+    out.push_str(rest);
     out
 }
 
@@ -209,6 +330,15 @@ mod tests {
         assert_eq!(rename_call("my_texture2D(a)", "texture2D", "texture"), "my_texture2D(a)");
         assert_eq!(rename_call("texture2Dx(a)", "texture2D", "texture"), "texture2Dx(a)");
         assert_eq!(rename_call("texture2DLod(a, b, 0.)", "texture2D", "texture"), "texture2DLod(a, b, 0.)");
+    }
+
+    #[test]
+    fn renames_calls_on_one_sampler_only() {
+        let code = "texture(iChannel1, p) + texture( iChannel10, p) + textureLod(iChannel1,p,0.) + mytexture(iChannel1, p)";
+        assert_eq!(
+            rename_sampler_call(code, "texture", "iChannel1", "vol"),
+            "vol(iChannel1, p) + texture( iChannel10, p) + textureLod(iChannel1,p,0.) + mytexture(iChannel1, p)"
+        );
     }
 
     #[test]

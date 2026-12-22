@@ -20,7 +20,7 @@ for candidate in /usr/bin/python3 /usr/bin/python3.12; do
     if "$candidate" -c 'import gi' 2>/dev/null; then python=$candidate; break; fi
 done
 run=("$python" tests/preview/run_preview_test.py "$out/page" "$out/multipass/program.json"
-     src-tauri/tests/fixtures/media "${FRAMES:-60}")
+     src-tauri/tests/fixtures/media "${FRAMES:-60}" "$out/inputs/program.json")
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     run=(xvfb-run -a -s "-screen 0 640x480x24" "${run[@]}")
 fi

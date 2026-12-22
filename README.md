@@ -13,9 +13,12 @@ Son dos piezas:
   completa.
 
 Funciona con los shaders complejos de Shadertoy: **Buffer A a D** (incluso los que se leen a sí
-mismos del cuadro anterior), la pestaña **Common**, **texturas** y **cubemaps**. Los que usan
-teclado, video, música, cámara, micrófono, texturas 3D o un buffer cubemap (Cube A) aparecen en la
-búsqueda marcados como no disponibles, con el motivo.
+mismos del cuadro anterior), la pestaña **Common**, **texturas**, **cubemaps**, **texturas 3D**
+(volúmenes), **videos** y el **buffer cubemap** (Cube A). Un fondo no tiene teclado ni sonido, así
+que el **teclado** queda siempre sin teclas apretadas, y la **música**, el **micrófono** y la
+**cámara** quedan en silencio (canal negro), igual que en Shadertoy mientras no les das permiso. En
+la vista previa de la app el teclado sí responde, salvo mientras escribís en un campo de texto. Los
+shaders con un buffer de volumen (Volume A) todavía aparecen como no disponibles, con el motivo.
 
 **El autor del shader se muestra siempre**: en la lista, en la vista previa y en una etiqueta
 sobre el fondo. No es una opción.
@@ -25,8 +28,8 @@ sobre el fondo. No es una opción.
 | Pieza | Estado |
 |---|---|
 | App: compila, `cargo clippy` sin avisos, pruebas de conversión y `qsb` | Probado en la nube |
-| Vista previa WebGL multipasada (buffers, texturas, cubemaps) | Probada en WebKitGTK con un shader de prueba |
-| Escena QML del plugin multipasada | Probada con Qt 6.4 fuera de Plasma con el mismo shader |
+| Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
+| Escena QML del plugin multipasada, con Cube A, volúmenes, teclado y video | Probada con Qt 6.4 fuera de Plasma con los mismos shaders |
 | Plugin dentro de Plasma, búsqueda real en Shadertoy, aplicar fondo por D-Bus | **Sin probar** |
 
 Por verificar en la primera prueba: si el cursor le llega al fondo cuando la contención de
@@ -43,7 +46,7 @@ No hace falta API key. La app tiene cinco caminos:
 - **Marcador en tu navegador** (pestaña *Shadertoy*, recomendado): arrastrás el enlace
   *Shadertoy → fondo* a la barra de marcadores. En la página de un shader en shadertoy.com lo
   tocás y baja `<id>.shadertoy-wallpapers.json` con el shader que la página ya cargó y sus
-  imágenes; lo cargás en la app. Corre en tu navegador de siempre, así que Shadertoy funciona
+  imágenes, volúmenes y videos; lo cargás en la app. Corre en tu navegador de siempre, así que Shadertoy funciona
   como siempre. El código está en `app/src/bookmarklet.ts`.
 - **Shadertoy dentro de la app** (pestaña *Shadertoy* → *Abrir Shadertoy*): una ventana con
   shadertoy.com donde navegás como siempre. En la página de un shader aparece el botón **Usar como
@@ -75,6 +78,8 @@ inspector* (o clic derecho → *Inspeccionar elemento*) abre la consola de esa v
 
 - KDE Plasma 6 y Qt 6 con **Qt Shader Tools** (`qsb`). En Fedora/Bazzite viene en
   `qt6-qtshadertools` y queda en `/usr/lib64/qt6/bin/qsb`; la app lo busca ahí también.
+- Para los shaders con video, **Qt Multimedia** (`qt6-qtmultimedia` en Fedora/Bazzite; Plasma
+  suele traerlo).
 - Para compilar la app: Rust estable, Node.js y las dependencias de sistema de
   [Tauri 2 en Linux](https://v2.tauri.app/start/prerequisites/#linux).
 - Opcional, una **API key de Shadertoy** para buscar desde la app: la creás en shadertoy.com → tu
@@ -107,8 +112,9 @@ cd app && npm run tauri build
 1. El shader llega como JSON (de la página de Shadertoy, del archivo exportado, del formulario de
    pegar o de la API, que usan casi el mismo formato).
 2. `shadertoy.rs` arma una **descripción** del shader (`description.rs`): las pasadas en orden
-   (Buffer A a D, después Image), el código Common y, por canal, qué lee (un buffer, una textura o
-   un cubemap) con su filtro, repetición y `vflip`. La misma descripción la usan la vista previa y
+   (Buffer A a D, Cube A, después Image), el código Common y, por canal, qué lee (un buffer, una
+   textura, un cubemap, el Cube A, un volumen, un video, el teclado, sonido o nada) con su filtro,
+   repetición y `vflip`. La misma descripción la usan la vista previa y
    el plugin.
 3. La vista previa (`preview.ts`) dibuja cada buffer en dos texturas float que se alternan, así un
    buffer lee su cuadro anterior; las texturas las baja la app y quedan en
@@ -126,7 +132,11 @@ cd app && npm run tauri build
 7. En el plugin, `scene/ShadertoyScene.qml` arma un `ShaderEffect` por pasada. Cada buffer se
    dibuja en un `ShaderEffectSource` float con `recursive: true` (eso deja leer el cuadro anterior).
    Qt Quick no tiene cubemaps: las seis caras se acomodan en una sola textura de 3×2 y el shader
-   convertido las lee con sobrecargas de `texture()`.
+   convertido las lee con sobrecargas de `texture()`. El Cube A dibuja sus seis caras en esa misma
+   forma (caras de 1024 px, float, con realimentación). Tampoco tiene texturas 3D: la app pasa el
+   `.bin` del volumen a un PNG con las capas una al lado de la otra, y el shader lo lee con
+   `texture()` y `texelFetch()` de tres coordenadas, con interpolación hecha a mano. El teclado es
+   una textura negra de 256×3, el sonido una de 512×2 y la cámara una de 1×1.
 
 ## Pruebas
 
@@ -140,9 +150,12 @@ app/tests/browser/run.sh                  # botón de la ventana y marcador, con
 `cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a
 `browser_import`, y sólo desde shadertoy.com.
 
-Las dos últimas dibujan el shader de prueba `app/src-tauri/tests/fixtures/multipass.json` (dos
-buffers con realimentación, Common, una textura y un cubemap) y revisan píxeles: que el buffer se
-lea a sí mismo y guarde floats, que la textura y las caras del cubemap queden derechas.
+La escena del plugin y la vista previa dibujan los shaders de prueba
+`app/src-tauri/tests/fixtures/multipass.json` (dos buffers con realimentación, Common, una textura y
+un cubemap) e `inputs.json` (Cube A, un volumen, teclado, video, música y cámara) y revisan
+píxeles: que el buffer se lea a sí mismo y guarde floats, que la textura y las caras del cubemap
+queden derechas, que cada dirección llegue a su cara del Cube A, que el volumen dé el vóxel justo
+y que el teclado quede en reposo.
 
 ## Licencia
 

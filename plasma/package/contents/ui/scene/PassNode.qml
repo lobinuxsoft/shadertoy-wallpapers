@@ -11,6 +11,8 @@ Item {
     property var scene: null
     property var pass: null
     property string label
+    /// Pixel size the pass draws at; the screen's unless set (Cube A sets one face).
+    property var resolution: undefined
     readonly property alias effect: effect
 
     function inputFor(channel) {
@@ -34,8 +36,9 @@ Item {
         property int iFrame: node.scene ? node.scene.iFrame : 0
         property vector4d iMouse: node.scene ? node.scene.iMouse : Qt.vector4d(0, 0, 0, 0)
         property vector4d iDate: node.scene ? node.scene.iDate : Qt.vector4d(0, 0, 0, 0)
-        property vector3d iResolution: node.scene
-            ? Qt.vector3d(node.scene.pixelSize.width, node.scene.pixelSize.height, 1)
+        property vector3d iResolution: node.resolution !== undefined
+            ? node.resolution
+            : node.scene ? Qt.vector3d(node.scene.pixelSize.width, node.scene.pixelSize.height, 1)
             : Qt.vector3d(1, 1, 1)
         property vector3d iChannelResolution0: channel0.resolution
         property vector3d iChannelResolution1: channel1.resolution
