@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "apply_wallpaper",
     "list_screens",
     "delete_shader",
+    "cached_shader",
     "set_api_key",
     "clear_api_key",
     "has_api_key",

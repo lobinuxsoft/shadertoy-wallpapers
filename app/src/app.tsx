@@ -110,6 +110,16 @@ export default function App() {
     select(shader);
   };
 
+  /** Shows a saved shader in the preview, with its passes read back from the cache. */
+  const showCached = (entry: CachedShader) =>
+    run(async () => {
+      if (selected()?.id === entry.id) return;
+      await select(await api.cachedShader(entry.id));
+    });
+
+  /** The selected shader is already saved: its page offers using it, not saving it again. */
+  const savedEntry = () => cached()?.find((e) => e.id === selected()?.id);
+
   const search = (offset: number) =>
     run(async () => {
       const page = await api.searchShaders(query(), offset, PAGE);
@@ -346,22 +356,32 @@ export default function App() {
             <WallpaperOptions />
             <For each={cached()} fallback={<p class="muted">Todavía no guardaste ningún shader.</p>}>
               {(entry) => (
-                <article class="card">
+                <article
+                  class="card"
+                  classList={{ selected: selected()?.id === entry.id }}
+                  onClick={() => showCached(entry)}
+                >
                   <h3>{entry.name}</h3>
                   <p class="author">por {entry.author}</p>
                   <Show
                     when={confirmDelete() === entry.id}
                     fallback={
                       <div class="actions">
-                        <button onClick={() => applyCached(entry)} disabled={busy()}>Usar de fondo</button>
-                        <button onClick={() => setConfirmDelete(entry.id)} disabled={busy()}>Borrar</button>
+                        <button onClick={(e) => { e.stopPropagation(); applyCached(entry); }} disabled={busy()}>
+                          Usar de fondo
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(entry.id); }} disabled={busy()}>
+                          Borrar
+                        </button>
                       </div>
                     }
                   >
                     <div class="actions">
                       <span>¿Borrar «{entry.name}»?</span>
-                      <button class="danger" onClick={() => remove(entry)} disabled={busy()}>Sí, borrar</button>
-                      <button onClick={() => setConfirmDelete(null)}>No</button>
+                      <button class="danger" onClick={(e) => { e.stopPropagation(); remove(entry); }} disabled={busy()}>
+                        Sí, borrar
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(null); }}>No</button>
                     </div>
                   </Show>
                 </article>
@@ -410,15 +430,35 @@ export default function App() {
                     </For>
                   </div>
                 </Show>
-                <WallpaperOptions />
-                <div class="actions">
-                  <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
-                    Guardar
-                  </button>
-                  <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(true)}>
-                    Guardar y usar de fondo
-                  </button>
-                </div>
+                {/* On Mis shaders the list already shows these options. */}
+                <Show when={tab() !== "cache"}>
+                  <WallpaperOptions />
+                </Show>
+                <Show
+                  when={savedEntry()}
+                  fallback={
+                    <div class="actions">
+                      <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
+                        Guardar
+                      </button>
+                      <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(true)}>
+                        Guardar y usar de fondo
+                      </button>
+                    </div>
+                  }
+                >
+                  {(entry) => (
+                    <div class="actions">
+                      <button disabled={busy()} onClick={() => applyCached(entry())}>
+                        Usar de fondo
+                      </button>
+                      <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>
+                        Guardar de nuevo
+                      </button>
+                      <span class="muted">Ya está en Mis shaders.</span>
+                    </div>
+                  )}
+                </Show>
               </div>
             )}
           </Show>

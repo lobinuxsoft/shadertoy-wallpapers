@@ -34,6 +34,7 @@ const answers: Record<string, unknown> = {
   ],
   list_screens: [0, 1, 2].map((screen) => ({ screen, x: screen * 2560, y: 0, width: 2560, height: 1440, ours: screen === 0 })),
   qsb_available: true,
+  cached_shader: { ...shader, id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor" },
   has_api_key: false,
 };
 
@@ -63,9 +64,21 @@ function problems(): string[] {
   return [...new Set(found)].slice(0, 12);
 }
 
+const savedTab = params.get("tab") === "Mis shaders";
 void import("../../src/index.tsx");
-setTimeout(() => void emit("shader-imported", shader), 400);
+// The Mis shaders case opens a saved shader from its card instead of importing one.
+if (!savedTab) setTimeout(() => void emit("shader-imported", shader), 400);
 setTimeout(() => {
   if (params.get("tab")) (Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
-}, 800);
-setTimeout(() => (document.title = "DONE:" + JSON.stringify(problems())), 1500);
+}, 600);
+if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
+setTimeout(() => {
+  const found = problems();
+  if (savedTab) {
+    const title = document.querySelector(".details h2")?.textContent;
+    if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);
+    if (!Array.from(document.querySelectorAll(".details button")).some((b) => b.textContent?.trim() === "Usar de fondo"))
+      found.push("a saved shader's page has no Usar de fondo button");
+  }
+  document.title = "DONE:" + JSON.stringify(found);
+}, 1800);

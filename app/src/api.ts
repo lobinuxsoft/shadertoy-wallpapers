@@ -108,6 +108,8 @@ export const applyWallpaper = (id: string, screens: number[], playback: Playback
   invoke<void>("apply_wallpaper", { id, screens, playback });
 export const listScreens = () => invoke<Screen[]>("list_screens");
 export const deleteShader = (id: string) => invoke<void>("delete_shader", { id });
+/** A saved shader with its passes, for the preview. */
+export const cachedShader = (id: string) => invoke<Shader>("cached_shader", { id });
 export const setApiKey = (key: string) => invoke<void>("set_api_key", { key });
 export const clearApiKey = () => invoke<void>("clear_api_key");
 export const hasApiKey = () => invoke<boolean>("has_api_key");

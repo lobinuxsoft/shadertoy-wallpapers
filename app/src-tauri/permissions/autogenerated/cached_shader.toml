@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cached-shader"
+description = "Enables the cached_shader command without any pre-configured scope."
+commands.allow = ["cached_shader"]
+
+[[permission]]
+identifier = "deny-cached-shader"
+description = "Denies the cached_shader command without any pre-configured scope."
+commands.deny = ["cached_shader"]

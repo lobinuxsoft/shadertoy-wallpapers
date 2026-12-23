@@ -19,6 +19,7 @@
     "allow-apply-wallpaper",
     "allow-list-screens",
     "allow-delete-shader",
+    "allow-cached-shader",
     "allow-set-api-key",
     "allow-clear-api-key",
     "allow-has-api-key",

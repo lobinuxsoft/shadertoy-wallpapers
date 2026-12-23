@@ -154,6 +154,23 @@ pub async fn find(id: &str) -> Result<Entry> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+/// A saved shader as the app shows it, for the preview in "Mis shaders".
+pub async fn load(id: &str) -> Result<Shader> {
+    let entry = find(id).await?;
+    let program = read_program(&root()?.join(id))
+        .await
+        .ok_or_else(|| Error::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "shader.json")))?;
+    Ok(Shader {
+        id: entry.id,
+        name: entry.name,
+        author: entry.author,
+        description: entry.description,
+        url: entry.url,
+        program,
+        unsupported: None,
+    })
+}
+
 /// Deletes a saved shader: its folder, and the media files no other saved shader uses.
 /// Refused while a Plasma desktop shows it, since the wallpaper reads those files.
 pub async fn remove(id: &str) -> Result<()> {
@@ -276,6 +293,8 @@ mod tests {
         save("aaaaaa", &["/media/a/shared.png", "/media/a/onlya.png"]);
         save("bbbbbb", &["/media/a/shared.png"]);
 
+        let loaded = load("aaaaaa").await.unwrap();
+        assert_eq!(loaded.program.media(), ["/media/a/shared.png", "/media/a/onlya.png"]);
         remove("aaaaaa").await.unwrap();
         assert!(!data.join("shaders/aaaaaa").exists());
         assert!(!media::local_path("/media/a/onlya.png").unwrap().exists());

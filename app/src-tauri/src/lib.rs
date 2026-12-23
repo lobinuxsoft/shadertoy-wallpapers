@@ -113,6 +113,11 @@ async fn list_screens() -> Result<Vec<plasma::Screen>> {
 }
 
 #[tauri::command]
+async fn cached_shader(id: String) -> Result<shadertoy::Shader> {
+    cache::load(&id).await
+}
+
+#[tauri::command]
 async fn delete_shader(id: String) -> Result<()> {
     cache::remove(&id).await
 }
@@ -181,6 +186,7 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             apply_wallpaper,
             list_screens,
             delete_shader,
+            cached_shader,
             set_api_key,
             clear_api_key,
             has_api_key,
