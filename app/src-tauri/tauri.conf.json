@@ -53,7 +53,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PUBLIC_KEY_GOES_HERE: npx tauri signer generate, then paste the .pub file's contents",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM1MzhFNzQ3Q0M0MkUzNTgKUldSWTQwTE1SK2M0eFV3RGFaM29NbHZzRHg3Vlp6RXEzK3hDUWp6VlR0MHB5K1pvd1hBaUVCL0sK",
       "endpoints": [
         "https://github.com/lobinuxsoft/shadertoy-wallpapers/releases/latest/download/latest.json"
       ]
