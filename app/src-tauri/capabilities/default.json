@@ -25,6 +25,10 @@
     "allow-has-api-key",
     "allow-qsb-available",
     "allow-graphics-report",
+    "allow-sync-plugin",
+    "allow-update-mode",
+    "updater:default",
+    "process:allow-restart",
     "allow-retry-without-dmabuf"
   ]
 }

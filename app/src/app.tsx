@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
+import { checkForUpdate, Updates } from "./updates";
 import { loadScreens, wallpaperChoice, WallpaperOptions } from "./wallpaper";
 import type { BrowserLog, CachedShader, Input, Shader } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
@@ -36,6 +37,17 @@ export default function App() {
 
   onMount(async () => {
     void loadScreens();
+    void checkForUpdate(true);
+    // The app carries the Plasma plugin: a new app version puts its plugin in place.
+    void api.syncPlugin().then(
+      (sync) => {
+        if (sync !== "current")
+          setStatus(
+            `${sync === "installed" ? "Instalé" : "Actualicé"} el fondo de Plasma. Plasma lo toma después de reiniciarse: cerrá sesión o corré plasmashell --replace.`,
+          );
+      },
+      (e) => setStatus(`No pude instalar el fondo de Plasma: ${e}`),
+    );
     try {
       preview = new Preview(canvas);
     } catch (e) {
@@ -261,6 +273,7 @@ export default function App() {
             <button type="submit" disabled={busy()}>Buscar</button>
           </form>
         </Show>
+        <Updates />
       </header>
 
       <Show when={qsbOk() === false}>

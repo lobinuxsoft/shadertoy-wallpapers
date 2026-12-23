@@ -34,6 +34,8 @@ const answers: Record<string, unknown> = {
   ],
   list_screens: [0, 1, 2].map((screen) => ({ screen, x: screen * 2560, y: 0, width: 2560, height: 1440, ours: screen === 0 })),
   qsb_available: true,
+  sync_plugin: "current",
+  update_mode: "self",
   cached_shader: { ...shader, id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor" },
   has_api_key: false,
 };

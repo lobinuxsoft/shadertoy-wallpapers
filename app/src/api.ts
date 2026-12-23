@@ -114,3 +114,6 @@ export const setApiKey = (key: string) => invoke<void>("set_api_key", { key });
 export const clearApiKey = () => invoke<void>("clear_api_key");
 export const hasApiKey = () => invoke<boolean>("has_api_key");
 export const qsbAvailable = () => invoke<boolean>("qsb_available");
+
+/** Puts the app's Plasma plugin in place when the installed one differs. */
+export const syncPlugin = () => invoke<"current" | "installed" | "updated">("sync_plugin");

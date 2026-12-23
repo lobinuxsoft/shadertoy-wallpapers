@@ -113,7 +113,13 @@ del fondo de Plasma):
 
 ## Uso
 
-Instalar el plugin (también compila el shader de muestra que se ve mientras no elegiste ninguno):
+La app trae adentro el plugin de Plasma: al abrirse, si el que está instalado en
+`~/.local/share/plasma/wallpapers/ar.lobinux.shadertoywallpaper/` no es el suyo (o no hay
+ninguno), lo pone en su lugar y compila el shader de muestra. Así, actualizar la app actualiza el
+plugin, se haya instalado como se haya instalado. Plasma toma el plugin nuevo después de
+reiniciarse (cerrar sesión o `plasmashell --replace`).
+
+Para probar el plugin sin la app, en desarrollo:
 
 ```bash
 scripts/install_plasma.sh
@@ -125,11 +131,36 @@ Correr la app en modo desarrollo:
 cd app && npm ci && npm run tauri dev
 ```
 
-Generar los paquetes (AppImage, deb, rpm):
+Generar los paquetes (AppImage, deb, rpm) en tu máquina, sin firmar:
 
 ```bash
 cd app && npm run tauri build
 ```
+
+## Releases y actualizaciones
+
+- **Versiones:** release-please mira los commits que llegan a `main` (con el formato de
+  Conventional Commits: `feat:`, `fix:`…) y mantiene abierto un PR de release con el changelog y
+  la versión nueva en `app/package.json`, `tauri.conf.json`, `Cargo.toml` y el `metadata.json` del
+  plugin. Al mergear ese PR se crea la release, y `.github/workflows/release.yml` le sube el
+  AppImage, el `.deb`, el `.rpm`, sus firmas (`.sig`) y `latest.json`.
+- **Actualizador:** la app busca una versión nueva al abrirse y con el botón *Buscar
+  actualización*, en el `latest.json` de la última release, y verifica la firma antes de
+  instalarla. Si la app está en el `/usr` de un sistema de imagen (YaguareteOS, Bazzite), avisa que
+  hay una versión nueva y que llega con la próxima actualización del sistema, porque ahí no se
+  puede escribir.
+- **Clave de firma (una sola vez):**
+  1. `cd app && npx tauri signer generate -w ~/.tauri/shadertoy-wallpapers.key` (pide una
+     contraseña; guardá la clave y la contraseña, sin ellas no se pueden publicar más
+     actualizaciones).
+  2. Copiá el contenido de `~/.tauri/shadertoy-wallpapers.key.pub` en
+     `app/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, y commitealo.
+  3. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/shadertoy-wallpapers.key` y
+     `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (escribí la contraseña).
+  Sin esto, el workflow de release se detiene con un aviso en vez de publicar algo sin firmar.
+- **Paquete para una imagen:** el `.rpm` depende de `qt6-qtshadertools` (para `qsb`) y de
+  WebKitGTK. Instalado en la imagen, la app pone el plugin de Plasma de cada usuario la primera vez
+  que la abre, y lo cambia cuando una imagen nueva trae otra versión.
 
 ## Cómo funciona
 

@@ -82,3 +82,6 @@ button.danger { background: #8e2430; }
   .list { border-right: none; border-bottom: 1px solid #262830; max-height: 45vh; }
   .preview { overflow: visible; }
 }
+
+.updates { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+button.primary { background: #3d5afe; border-color: #3d5afe; }
