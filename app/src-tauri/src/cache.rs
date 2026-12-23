@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tokio::fs;
 
 use crate::convert;
-use crate::description::{Description, Pass, PassKind};
+use crate::description::{Description, InputKind, Pass, PassKind};
 use crate::error::{Error, Result};
 use crate::media;
 use crate::qsb;
@@ -31,22 +31,25 @@ pub struct Entry {
 }
 
 fn root() -> Result<PathBuf> {
-    let data = dirs::data_dir().ok_or(Error::NoDataDir)?;
-    Ok(data.join("shadertoy-wallpapers").join("shaders"))
+    Ok(crate::paths::data_root()?.join("shaders"))
 }
 
-/// File stem for a pass: `image`, `bufferA` … `bufferD`.
+/// File stem for a pass: `image`, `cubeA`, `volumeA`, `bufferA` … `bufferD`.
 pub fn pass_stem(pass: &Pass) -> String {
     match (pass.kind, pass.buffer) {
         (PassKind::Buffer, Some(b)) => format!("buffer{}", b.letter()),
+        (PassKind::Cubemap, _) => "cubeA".to_owned(),
+        (PassKind::Volume, _) => "volumeA".to_owned(),
         _ => "image".to_owned(),
     }
 }
 
-/// Name a person reads in an error: `Image`, `Buffer A` …
+/// Name a person reads in an error: `Image`, `Cube A`, `Buffer A` …
 pub fn pass_label(pass: &Pass) -> String {
     match (pass.kind, pass.buffer) {
         (PassKind::Buffer, Some(b)) => format!("Buffer {}", b.letter()),
+        (PassKind::Cubemap, _) => "Cube A".to_owned(),
+        (PassKind::Volume, _) => "Volume A".to_owned(),
         _ => "Image".to_owned(),
     }
 }
@@ -76,7 +79,14 @@ pub async fn build_scene(
             })?;
         let mut inputs = pass.inputs.clone();
         for input in &mut inputs {
-            input.media = input.media.iter().map(|m| local(m).and_then(|p| path_text(&p))).collect::<Result<_>>()?;
+            let mut files = Vec::with_capacity(input.media.len());
+            for m in &input.media {
+                let path = local(m)?;
+                // The plugin reads a volume as a 2D picture of its slices (see convert.rs).
+                let path = if input.kind == InputKind::Volume { media::volume_atlas(&path, dir).await? } else { path };
+                files.push(path_text(&path)?);
+            }
+            input.media = files;
         }
         passes.push(Pass {
             kind: pass.kind,
@@ -110,7 +120,7 @@ pub async fn store(client: &Client, shader: &Shader) -> Result<Entry> {
         name: shader.name.clone(),
         author: shader.author.clone(),
         description: shader.description.clone(),
-        url: format!("{}/view/{}", shadertoy::SITE, shader.id),
+        url: shader.url.clone(),
         scene: scene_path,
     };
     fs::write(dir.join("meta.json"), serde_json::to_vec_pretty(&entry)?).await?;
@@ -144,6 +154,60 @@ pub async fn find(id: &str) -> Result<Entry> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+/// A saved shader as the app shows it, for the preview in "Mis shaders".
+pub async fn load(id: &str) -> Result<Shader> {
+    let entry = find(id).await?;
+    let program = read_program(&root()?.join(id))
+        .await
+        .ok_or_else(|| Error::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "shader.json")))?;
+    Ok(Shader {
+        id: entry.id,
+        name: entry.name,
+        author: entry.author,
+        description: entry.description,
+        url: entry.url,
+        program,
+        unsupported: None,
+    })
+}
+
+/// Deletes a saved shader: its folder, and the media files no other saved shader uses.
+/// Refused while a Plasma desktop shows it, since the wallpaper reads those files.
+pub async fn remove(id: &str) -> Result<()> {
+    let entry = find(id).await?;
+    let dir = root()?.join(id);
+    if crate::plasma::shows(&dir).await {
+        return Err(Error::InUse(entry.name));
+    }
+    let program = read_program(&dir).await;
+    fs::remove_dir_all(&dir).await?;
+
+    let Some(program) = program else { return Ok(()) };
+    let mut kept = std::collections::HashSet::new();
+    for other in list().await? {
+        if let Some(p) = read_program(&root()?.join(&other.id)).await {
+            kept.extend(p.media().into_iter().map(str::to_owned));
+        }
+    }
+    for media in program.media() {
+        if kept.contains(media) {
+            continue;
+        }
+        if let Ok(path) = media::local_path(media) {
+            match fs::remove_file(&path).await {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn read_program(dir: &Path) -> Option<Description> {
+    let bytes = fs::read(dir.join("shader.json")).await.ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
 /// The plugin's copy, as compact JSON for its configuration.
 pub async fn scene_json(entry: &Entry) -> Result<String> {
     let bytes = fs::read(&entry.scene).await?;
@@ -169,9 +233,21 @@ mod tests {
         let out = std::env::var_os("SCENE_OUT")
             .map(PathBuf::from)
             .unwrap_or_else(|| std::env::temp_dir().join("shadertoy-wallpapers-test"));
-        for name in ["single", "multipass"] {
-            let json = std::fs::read_to_string(fixtures.join(format!("{name}.json"))).unwrap();
-            let shader = parse(&json);
+        // SCENE_EXTRA: one more shader file (any format the app imports, such as a bookmark
+        // file), built as `extra`, for trying a real shader by hand.
+        let extra = std::env::var_os("SCENE_EXTRA").map(PathBuf::from);
+        for name in ["single", "multipass", "inputs", "volume", "glsl"].into_iter().chain(extra.as_ref().map(|_| "extra")) {
+            let shader = if name == "extra" {
+                let text = std::fs::read_to_string(extra.as_ref().unwrap()).unwrap();
+                let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+                let inner = value.get("shader").map_or(text.clone(), ToString::to_string);
+                crate::shadertoy::parse_json(&inner).unwrap().remove(0)
+            } else {
+                parse(&std::fs::read_to_string(fixtures.join(format!("{name}.json"))).unwrap())
+            };
+            if let Some(reason) = &shader.unsupported {
+                panic!("{name}: {reason}");
+            }
             let dir = out.join(name);
             fs::create_dir_all(&dir).await.unwrap();
             let media_dir = fixtures.join("media");
@@ -185,5 +261,47 @@ mod tests {
             // The app's own copy, for the WebGL preview test in app/tests/preview/.
             fs::write(dir.join("program.json"), serde_json::to_vec_pretty(&shader.program).unwrap()).await.unwrap();
         }
+    }
+
+    /// Deleting one shader takes its folder and the media only it used; shared media stays.
+    #[tokio::test]
+    async fn remove_keeps_media_another_shader_uses() {
+        let data = std::env::temp_dir().join(format!("remove-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = Some(data.clone()));
+        let save = |id: &str, media: &[&str]| {
+            let dir = data.join("shaders").join(id);
+            std::fs::create_dir_all(&dir).unwrap();
+            let inputs: Vec<serde_json::Value> = media
+                .iter()
+                .enumerate()
+                .map(|(i, m)| serde_json::json!({"channel": i, "kind": "texture", "media": [m],
+                    "filter": "linear", "wrap": "clamp", "vflip": true}))
+                .collect();
+            let program = serde_json::json!({"version": 1, "common": "",
+                "passes": [{"kind": "image", "code": "x", "inputs": inputs}]});
+            std::fs::write(dir.join("shader.json"), program.to_string()).unwrap();
+            let entry = serde_json::json!({"id": id, "name": id, "author": "a", "description": "",
+                "url": "", "scene": dir.join("scene.json")});
+            std::fs::write(dir.join("meta.json"), entry.to_string()).unwrap();
+            for m in media {
+                let path = media::local_path(m).unwrap();
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, b"x").unwrap();
+            }
+        };
+        save("aaaaaa", &["/media/a/shared.png", "/media/a/onlya.png"]);
+        save("bbbbbb", &["/media/a/shared.png"]);
+
+        let loaded = load("aaaaaa").await.unwrap();
+        assert_eq!(loaded.program.media(), ["/media/a/shared.png", "/media/a/onlya.png"]);
+        remove("aaaaaa").await.unwrap();
+        assert!(!data.join("shaders/aaaaaa").exists());
+        assert!(!media::local_path("/media/a/onlya.png").unwrap().exists());
+        assert!(media::local_path("/media/a/shared.png").unwrap().exists());
+        assert_eq!(list().await.unwrap().iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bbbbbb"]);
+        assert!(remove("aaaaaa").await.is_err());
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&data);
     }
 }

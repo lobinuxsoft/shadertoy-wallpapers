@@ -8,6 +8,13 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "lowercase")]
 pub enum PassKind {
     Buffer,
+    /// Shadertoy's "Cube A": draws the six faces of a cubemap each frame, read by other passes.
+    Cubemap,
+    /// Shadertoy's "Volume A": draws a 3D texture each frame (`mainVolume`), read by other
+    /// passes as a volume. The preview and the plugin draw it at 64 voxels on each side
+    /// (`VOLUME_SIZE` in preview.ts, `volumeSize` in ShadertoyScene.qml); shaders read the
+    /// size from `iResolution` / `iChannelResolution`, so they scale with it.
+    Volume,
     Image,
 }
 
@@ -42,6 +49,21 @@ pub enum InputKind {
     Texture,
     /// Six pictures, one per face, in the order +X, -X, +Y, -Y, +Z, -Z.
     Cubemap,
+    /// The output of the "Cube A" pass.
+    Cubebuffer,
+    /// A 3D texture: one Shadertoy `.bin` volume file.
+    Volume,
+    /// The output of the "Volume A" pass.
+    Volumebuffer,
+    /// A looping video, without sound.
+    Video,
+    /// Shadertoy's keyboard texture (256 x 3). A wallpaper gets no keys, so it stays at rest.
+    Keyboard,
+    /// Music, a sound stream or the microphone: a wallpaper plays no sound, so the spectrum
+    /// and wave texture (512 x 2) stay silent.
+    Audio,
+    /// The webcam: a black picture.
+    Blank,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

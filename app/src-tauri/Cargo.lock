@@ -3329,12 +3329,15 @@ dependencies = [
 name = "shadertoy-wallpapers"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "dirs",
  "futures",
  "keyring",
+ "png",
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "thiserror 2.0.21",

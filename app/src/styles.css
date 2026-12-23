@@ -5,27 +5,80 @@
   color: #e6e6e6;
 }
 body { margin: 0; }
+* { box-sizing: border-box; }
+/* Long words (links, file names, errors) wrap instead of pushing the layout wider. */
+p, h2, h3, span, label, footer, pre { overflow-wrap: anywhere; }
 button { cursor: pointer; padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #3a3d46; background: #262830; color: inherit; }
 button:disabled { opacity: 0.5; cursor: default; }
 button.active { background: #3d5afe; border-color: #3d5afe; }
-input { padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #3a3d46; background: #1d1f25; color: inherit; min-width: 18rem; }
+/* Only text fields: a checkbox or file picker with this width pushes everything aside. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #3a3d46; background: #1d1f25; color: inherit;
+  min-width: 0; width: min(18rem, 100%);
+}
+input[type="file"] { max-width: 100%; min-width: 0; }
+input[type="checkbox"] { margin: 0; }
+select { padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #3a3d46; background: #1d1f25; color: inherit; }
 .layout { display: grid; grid-template-rows: auto auto auto 1fr auto; height: 100vh; }
-header { display: flex; gap: 1rem; align-items: center; padding: 0.8rem 1rem; border-bottom: 1px solid #262830; }
-header nav, header form, .actions, .pager { display: flex; gap: 0.5rem; }
-main { display: grid; grid-template-columns: minmax(16rem, 1fr) 2fr; min-height: 0; }
+header { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; padding: 0.8rem 1rem; border-bottom: 1px solid #262830; }
+header nav, header form, .actions, .pager { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+header form { flex: 1 1 16rem; }
+header form input { flex: 1 1 auto; }
+main { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr); min-height: 0; }
 .list { overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; border-right: 1px solid #262830; }
 .card { padding: 0.6rem 0.8rem; border-radius: 8px; background: #1d1f25; cursor: pointer; }
 .card.selected { outline: 2px solid #3d5afe; }
 .card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
 .author { margin: 0; color: #9fa8da; }
 .muted { color: #8a8d96; }
-.preview { display: flex; flex-direction: column; min-height: 0; padding: 1rem; gap: 0.8rem; }
-.preview canvas { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; }
-.details h2 { margin: 0; }
+.preview { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 1rem; gap: 0.8rem; overflow-y: auto; }
+/* 16:9, as wide as the column but never taller than about half the window. */
+.preview .canvas { position: relative; width: 100%; max-width: calc(55vh * 16 / 9); margin: 0 auto; flex: none; }
+.preview canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; }
+.preview .note {
+  position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center;
+  padding: 2rem; text-align: center; color: #aab; pointer-events: none;
+}
+.details { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.details h2, .details p { margin: 0; }
 .description { white-space: pre-wrap; max-height: 8rem; overflow-y: auto; color: #b8bac2; }
 .api-key, .warning { margin: 0.8rem 1rem; }
 .warning { color: #ffb74d; }
-footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem; color: #b8bac2; }
+footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem; max-height: 8rem; overflow-y: auto; color: #b8bac2; }
 .tags { margin: 0.2rem 0 0; font-size: 0.8rem; color: #8a8d96; }
 .tags .warning { margin: 0; }
 .card.unsupported { opacity: 0.6; }
+.intro { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.5rem; }
+.intro p { margin: 0; }
+.intro button { align-self: flex-start; }
+.paste { display: flex; flex-direction: column; gap: 0.6rem; }
+.paste label { display: flex; flex-direction: column; gap: 0.2rem; }
+.paste label.inline, label.inline { flex-direction: row; align-items: center; gap: 0.3rem; display: inline-flex; }
+.paste input { min-width: 0; }
+.paste textarea { width: 100%; box-sizing: border-box; min-height: 10rem; font-family: ui-monospace, monospace; font-size: 0.8rem; background: #1d1f25; color: inherit; border: 1px solid #3a3d46; border-radius: 6px; }
+.paste fieldset { border: 1px solid #3a3d46; border-radius: 8px; display: flex; flex-direction: column; gap: 0.4rem; }
+.paste fieldset.off { opacity: 0.7; }
+.channels { display: flex; flex-direction: column; gap: 0.3rem; }
+.channel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.channel select, .channel input[type="file"] { max-width: 14rem; }
+.pictures { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
+.pictures p { margin: 0; }
+.picture { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+.browser-log pre { white-space: pre-wrap; word-break: break-word; font-size: 0.75rem; background: #1d1f25; padding: 0.4rem; border-radius: 6px; margin: 0.3rem 0; color: #ffb74d; }
+.intro h3 { margin: 0.4rem 0 0; font-size: 1rem; }
+.bookmarklet { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 6px; background: #3d5afe; color: #fff; text-decoration: none; cursor: grab; }
+
+.wallpaper-options { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.9rem; }
+.wallpaper-options .row { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+.wallpaper-options label { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.wallpaper-options p { margin: 0; }
+.card .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.4rem; }
+button.danger { background: #8e2430; }
+
+/* Narrow windows: the list goes above the preview and the whole window scrolls. */
+@media (max-width: 760px) {
+  .layout { height: auto; min-height: 100vh; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .list { border-right: none; border-bottom: 1px solid #262830; max-height: 45vh; }
+  .preview { overflow: visible; }
+}

@@ -1,0 +1,84 @@
+// Runs the real app UI with the Tauri backend mocked, shows a shader with a long description
+// and three screens, and reports through document.title whether anything spills out of the
+// window or overlaps. Built with tests/layout/vite.config.ts, run by run_layout_test.py.
+
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC } from "@tauri-apps/api/mocks";
+
+const shader = {
+  id: "abcdef",
+  name: "Un shader de prueba con un nombre bastante largo para ver cómo se corta",
+  author: "alguien",
+  description:
+    "Animated circular mandala, my attempt to recreate this animation: " +
+    "[url]https://external-preview.example/T8WDx6I5wsLIOaNuXV7o1tnwx-jhj0fdpsmZ4tvhVaU.gif?format=mp4&s=911fe4731f472311b0d163d114284ff6a2451422[/url]",
+  url: "https://www.shadertoy.com/view/abcdef",
+  unsupported: null,
+  program: {
+    version: 1,
+    common: "",
+    passes: [
+      {
+        kind: "image",
+        code: "void mainImage(out vec4 c, in vec2 f) { c = vec4(f / iResolution.xy, 0.5, 1.0); }",
+        inputs: [{ channel: 1, kind: "texture", media: ["/media/a/aaaa.png"], filter: "linear", wrap: "clamp", vflip: true }],
+      },
+    ],
+  },
+};
+
+const answers: Record<string, unknown> = {
+  list_cached: [
+    { id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor", description: "", url: "", scene: "" },
+    { id: "bbbbbb", name: "Warp Domain", author: "ChunderFPV", description: "", url: "", scene: "" },
+  ],
+  list_screens: [0, 1, 2].map((screen) => ({ screen, x: screen * 2560, y: 0, width: 2560, height: 1440, ours: screen === 0 })),
+  qsb_available: true,
+  cached_shader: { ...shader, id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor" },
+  has_api_key: false,
+};
+
+mockIPC((cmd) => (cmd in answers ? answers[cmd] : null), { shouldMockEvents: true });
+
+const params = new URLSearchParams(location.search);
+
+/** Elements whose box leaves the window sideways, or text cut by its own box. */
+function problems(): string[] {
+  const found: string[] = [];
+  const width = document.documentElement.clientWidth;
+  if (document.documentElement.scrollWidth > width + 1) found.push(`page ${document.documentElement.scrollWidth}px wide in ${width}px`);
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || getComputedStyle(el).visibility === "hidden") continue;
+    if (r.right > width + 1) found.push(`${el.tagName.toLowerCase()}.${el.className} ends at ${Math.round(r.right)}px`);
+    const scrolls = /(auto|scroll)/.test(getComputedStyle(el).overflowX);
+    if (!scrolls && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === "hidden")
+      found.push(`${el.tagName.toLowerCase()}.${el.className} cuts its text`);
+  }
+  // Each screen checkbox sits right before its own text, on the same line.
+  for (const label of Array.from(document.querySelectorAll<HTMLElement>(".wallpaper-options label"))) {
+    const box = label.querySelector("input")?.getBoundingClientRect();
+    const r = label.getBoundingClientRect();
+    if (box && (box.left - r.left > 4 || r.width > 400)) found.push(`label "${label.textContent?.trim()}" is ${Math.round(r.width)}px wide, box at +${Math.round(box.left - r.left)}px`);
+  }
+  return [...new Set(found)].slice(0, 12);
+}
+
+const savedTab = params.get("tab") === "Mis shaders";
+void import("../../src/index.tsx");
+// The Mis shaders case opens a saved shader from its card instead of importing one.
+if (!savedTab) setTimeout(() => void emit("shader-imported", shader), 400);
+setTimeout(() => {
+  if (params.get("tab")) (Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
+}, 600);
+if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
+setTimeout(() => {
+  const found = problems();
+  if (savedTab) {
+    const title = document.querySelector(".details h2")?.textContent;
+    if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);
+    if (!Array.from(document.querySelectorAll(".details button")).some((b) => b.textContent?.trim() === "Usar de fondo"))
+      found.push("a saved shader's page has no Usar de fondo button");
+  }
+  document.title = "DONE:" + JSON.stringify(found);
+}, 1800);

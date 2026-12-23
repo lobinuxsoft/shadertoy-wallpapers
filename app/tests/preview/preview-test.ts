@@ -25,6 +25,18 @@ const pixel = (fx: number, fy: number) => {
   return Array.from(out.slice(0, 3));
 };
 
+/** Whether this WebKitGTK can play the fixture video at all (headless setups often cannot). */
+const canPlayVideo = async () => {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.src = `${mediaDir}/fixturevideo.webm`;
+  return new Promise<boolean>((resolve) => {
+    video.addEventListener("loadeddata", () => resolve(true), { once: true });
+    video.addEventListener("error", () => resolve(false), { once: true });
+    setTimeout(() => resolve(false), 5000);
+  });
+};
+
 const run = async () => {
   const preview = new Preview(canvas);
   const error = await preview.load(program, loadMedia);
@@ -33,14 +45,16 @@ const run = async () => {
     return;
   }
   let seen = 0;
-  const tick = () => {
+  const tick = async () => {
     seen++;
     if (seen < frames) {
-      requestAnimationFrame(tick);
+      requestAnimationFrame(() => void tick());
       return;
     }
     preview.stop();
     const probes: Record<string, number[]> = {};
+    const extra = JSON.parse(params.get("probes") ?? "[]") as [string, number, number][];
+    for (const [name, fx, fy] of extra) probes[name] = pixel(fx, fy);
     for (const [name, fx] of [["buffer", 0.12], ["texture", 0.37], ["ref", 0.87]] as const) {
       probes[`${name} top`] = pixel(fx, 0.9);
       probes[`${name} bottom`] = pixel(fx, 0.1);
@@ -51,9 +65,10 @@ const run = async () => {
       probes[`cube ${face} bottom`] = pixel(fx, 0.1);
       probes[`cube ${face} middle`] = pixel(fx, 0.5);
     }
-    document.title = "DONE:" + JSON.stringify({ frames: seen, probes });
+    const video = extra.some(([name]) => name === "video") ? await canPlayVideo() : null;
+    document.title = "DONE:" + JSON.stringify({ frames: seen, probes, video });
   };
-  requestAnimationFrame(tick);
+  requestAnimationFrame(() => void tick());
 };
 
 run().catch((e) => (document.title = "DONE:" + JSON.stringify({ error: String(e) })));

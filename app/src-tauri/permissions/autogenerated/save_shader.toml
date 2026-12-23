@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-shader"
+description = "Enables the save_shader command without any pre-configured scope."
+commands.allow = ["save_shader"]
+
+[[permission]]
+identifier = "deny-save-shader"
+description = "Denies the save_shader command without any pre-configured scope."
+commands.deny = ["save_shader"]
