@@ -36,6 +36,7 @@ const answers: Record<string, unknown> = {
   qsb_available: true,
   sync_plugin: "current",
   update_mode: "self",
+  "plugin:app|version": "0.1.0",
   cached_shader: { ...shader, id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor" },
   has_api_key: false,
 };
@@ -71,7 +72,7 @@ void import("../../src/index.tsx");
 // The Mis shaders case opens a saved shader from its card instead of importing one.
 if (!savedTab) setTimeout(() => void emit("shader-imported", shader), 400);
 setTimeout(() => {
-  if (params.get("tab")) (Array.from(document.querySelectorAll("nav button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
+  if (params.get("tab")) (Array.from(document.querySelectorAll("header button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
 setTimeout(() => {
@@ -81,6 +82,14 @@ setTimeout(() => {
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);
     if (!Array.from(document.querySelectorAll(".details button")).some((b) => b.textContent?.trim() === "Usar de fondo"))
       found.push("a saved shader's page has no Usar de fondo button");
+  }
+  if (params.get("tab") === "Acerca de") {
+    const about = document.querySelector(".about");
+    const r = about?.getBoundingClientRect();
+    if (!about) found.push("Acerca de opens nothing");
+    else if (r && (r.bottom > window.innerHeight + 1 || r.top < -1)) found.push(`Acerca de runs ${Math.round(r.top)}..${Math.round(r.bottom)} in ${window.innerHeight}px`);
+    if (about && !about.textContent?.includes("no es oficial de Shadertoy")) found.push("Acerca de does not say the app is not official");
+    if (about && !about.textContent?.includes("0.1.0")) found.push("Acerca de shows no version");
   }
   document.title = "DONE:" + JSON.stringify(found);
 }, 1800);

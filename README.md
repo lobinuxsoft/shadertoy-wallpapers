@@ -244,3 +244,7 @@ GPL-3.0-or-later. Parte del adaptador GLSL y de la detección de ventanas está 
 
 Cada shader es de su autor y conserva la licencia que eligió en Shadertoy (si no dice nada,
 CC BY-NC-SA 3.0).
+
+Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy; Shadertoy es de sus autores
+(Beautypi). El ícono de la app es propio (`app/src-tauri/icons/icon.svg`) y no usa la marca de
+Shadertoy. La app muestra lo mismo en "Acerca de".

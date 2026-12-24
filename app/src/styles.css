@@ -85,3 +85,7 @@ button.danger { background: #8e2430; }
 
 .updates { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
 button.primary { background: #3d5afe; border-color: #3d5afe; }
+.about-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 10; }
+.about { background: #1d1f25; border: 1px solid #262830; border-radius: 10px; padding: 1.2rem 1.4rem; max-width: 32rem; max-height: 100%; overflow-y: auto; }
+.about h2 { margin-top: 0; }
+.about .muted { color: #9fa8da; }

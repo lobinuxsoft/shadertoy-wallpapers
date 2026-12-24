@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
+import { About } from "./about";
 import { checkForUpdate, Updates } from "./updates";
 import { loadScreens, wallpaperChoice, WallpaperOptions } from "./wallpaper";
 import type { BrowserLog, CachedShader, Input, Shader } from "./api";
@@ -274,6 +275,7 @@ export default function App() {
           </form>
         </Show>
         <Updates />
+        <About />
       </header>
 
       <Show when={qsbOk() === false}>
