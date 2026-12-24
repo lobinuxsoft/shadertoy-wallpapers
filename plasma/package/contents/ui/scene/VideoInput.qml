@@ -10,6 +10,9 @@ Item {
 
     property var scene: null
     property var input: null
+    // The sampler settings, read through an empty object while the input is gone: Qt clears
+    // `input` before it destroys this item when the scene changes shader.
+    readonly property var sampler: root.input || ({})
     readonly property alias texture: source
     readonly property size frame: output.sourceRect.width > 0
         ? Qt.size(output.sourceRect.width, output.sourceRect.height) : Qt.size(640, 360)
@@ -39,9 +42,9 @@ Item {
         hideSource: true
         live: true
         textureSize: root.frame
-        smooth: root.input.filter !== "nearest"
-        mipmap: root.input.filter === "mipmap"
-        wrapMode: root.input.wrap === "repeat" ? ShaderEffectSource.Repeat : ShaderEffectSource.ClampToEdge
-        textureMirroring: root.input.vflip ? ShaderEffectSource.NoMirroring : ShaderEffectSource.MirrorVertically
+        smooth: root.sampler.filter !== "nearest"
+        mipmap: root.sampler.filter === "mipmap"
+        wrapMode: root.sampler.wrap === "repeat" ? ShaderEffectSource.Repeat : ShaderEffectSource.ClampToEdge
+        textureMirroring: root.sampler.vflip ? ShaderEffectSource.NoMirroring : ShaderEffectSource.MirrorVertically
     }
 }

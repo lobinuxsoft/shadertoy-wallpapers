@@ -41,14 +41,28 @@ const answers: Record<string, unknown> = {
   has_api_key: false,
 };
 
-mockIPC((cmd) => (cmd in answers ? answers[cmd] : null), { shouldMockEvents: true });
-
 const params = new URLSearchParams(location.search);
+
+// The "Error" case: saving fails with qsb's real kind of message, long and over several lines.
+const qsbError = Array.from({ length: 4 }, (_, i) =>
+  `ERROR: /home/someone/.local/share/shadertoy-wallpapers/shaders/NfVGDm/bufferA.frag:98: 'highp' : overloaded functions must have the same parameter precision qualifiers for argument ${i + 1}`,
+).join("\n");
+mockIPC(
+  (cmd) => {
+    if (cmd === "save_shader" && params.get("tab") === "Error") throw `qsb no pudo compilar el shader: Buffer A: Shader baking failed: ${qsbError}`;
+    return cmd in answers ? answers[cmd] : null;
+  },
+  { shouldMockEvents: true },
+);
 
 /** Elements whose box leaves the window sideways, or text cut by its own box. */
 function problems(): string[] {
   const found: string[] = [];
   const width = document.documentElement.clientWidth;
+  // In a wide window the footer sits at the very bottom, with nothing empty under it.
+  const footer = document.querySelector("footer")?.getBoundingClientRect();
+  if (width > 760 && footer && Math.abs(footer.bottom - window.innerHeight) > 1)
+    found.push(`footer ends at ${Math.round(footer.bottom)}px in a ${window.innerHeight}px window`);
   if (document.documentElement.scrollWidth > width + 1) found.push(`page ${document.documentElement.scrollWidth}px wide in ${width}px`);
   for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
     const r = el.getBoundingClientRect();
@@ -75,6 +89,8 @@ setTimeout(() => {
   if (params.get("tab")) (Array.from(document.querySelectorAll("header button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
+if (params.get("tab") === "Error")
+  setTimeout(() => (Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Guardar") as HTMLElement | undefined)?.click(), 900);
 setTimeout(() => {
   const found = problems();
   if (savedTab) {
@@ -82,6 +98,11 @@ setTimeout(() => {
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);
     if (!Array.from(document.querySelectorAll(".details button")).some((b) => b.textContent?.trim() === "Usar de fondo"))
       found.push("a saved shader's page has no Usar de fondo button");
+  }
+  if (params.get("tab") === "Error") {
+    const text = document.querySelector("footer");
+    if (!text?.textContent?.includes("argument 4")) found.push(`the save error is not in the footer: ${text?.textContent?.slice(0, 80)}`);
+    else if (text.getBoundingClientRect().height < 60) found.push("the save error is squeezed into one line");
   }
   if (params.get("tab") === "Acerca de") {
     const about = document.querySelector(".about");

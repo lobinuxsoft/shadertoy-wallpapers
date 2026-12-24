@@ -14,7 +14,7 @@ Item {
     readonly property string kind: input ? input.kind : "none"
 
     readonly property var texture: kind === "buffer"
-        ? (scene && scene.buffers[input.buffer]) || null
+        ? (scene && input && scene.buffers[input.buffer]) || null
         : kind === "cubebuffer"
             ? (scene && scene.cubeBuffer) || null
             : kind === "volumebuffer"

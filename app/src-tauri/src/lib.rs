@@ -1,5 +1,6 @@
 mod api_key;
 mod browser;
+mod builtins;
 mod cache;
 mod convert;
 mod description;

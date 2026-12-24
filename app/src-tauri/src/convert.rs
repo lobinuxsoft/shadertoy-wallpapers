@@ -6,6 +6,7 @@
 
 use std::fmt::Write as _;
 
+use crate::builtins::BUILTINS_440;
 use crate::description::{Input, InputKind, Pass, PassKind};
 
 const HEADER: &str = r"#version 440
@@ -228,8 +229,9 @@ pub fn to_qt6(common: &str, pass: &Pass) -> String {
     if !volumes.is_empty() {
         out.push_str(&VOLUME_HELPERS.replace("PREFIX", if cube { "shadertoy_volume" } else { "texture" }));
     }
+    let own = own_functions(common, &pass.code);
     let clean_pass = |code: &str| {
-        let mut code = clean(code);
+        let mut code = clean(code, &own);
         // With both kinds of 3D lookups in one pass, calls on a volume channel by name go to
         // the volume functions; the texture() overload belongs to the cubemap.
         if cube {
@@ -317,67 +319,13 @@ const KEYWORDS_440: &[&str] = &[
     "subroutine",
 ];
 
-/// Built-in functions of the GLSL 4.40 that `qsb` reads that Shadertoy's GLSL ES 3.00 lacks, so a
-/// shader may write its own, often `fma` or an integer hash's `bitCount`. glslang then reads the
-/// shader's function as a second declaration of the built-in and stops ("overloaded functions must
-/// have the same parameter precision qualifiers"). A name the shader defines is renamed throughout.
-const BUILTINS_440: &[&str] = &[
-    "fma",
-    "frexp",
-    "ldexp",
-    "packUnorm4x8",
-    "packSnorm4x8",
-    "unpackUnorm4x8",
-    "unpackSnorm4x8",
-    "packDouble2x32",
-    "unpackDouble2x32",
-    "uaddCarry",
-    "usubBorrow",
-    "umulExtended",
-    "imulExtended",
-    "bitfieldExtract",
-    "bitfieldInsert",
-    "bitfieldReverse",
-    "bitCount",
-    "findLSB",
-    "findMSB",
-    "textureQueryLod",
-    "textureQueryLevels",
-    "textureSamples",
-    "textureGather",
-    "textureGatherOffset",
-    "textureGatherOffsets",
-    "interpolateAtCentroid",
-    "interpolateAtSample",
-    "interpolateAtOffset",
-    "noise1",
-    "noise2",
-    "noise3",
-    "noise4",
-    "dFdxFine",
-    "dFdyFine",
-    "dFdxCoarse",
-    "dFdyCoarse",
-    "fwidthFine",
-    "fwidthCoarse",
-    "imageSize",
-    "imageLoad",
-    "imageStore",
-    "atomicAdd",
-    "atomicMin",
-    "atomicMax",
-    "atomicAnd",
-    "atomicOr",
-    "atomicXor",
-    "atomicExchange",
-    "atomicCompSwap",
-    "atomicCounter",
-    "atomicCounterIncrement",
-    "atomicCounterDecrement",
-    "memoryBarrier",
-    "groupMemoryBarrier",
-    "barrier",
-];
+/// The names in [`BUILTINS_440`] that the shader declares or defines itself, in Common or in
+/// the pass. glslang reads such a function as a second declaration of its built-in and stops
+/// ("overloaded functions must have the same parameter precision qualifiers"), so each is renamed
+/// in both, calls included: GLSL ES has no such built-in, so every call means the shader's own.
+fn own_functions(common: &str, pass: &str) -> Vec<&'static str> {
+    BUILTINS_440.iter().copied().filter(|name| defines_function(common, name) || defines_function(pass, name)).collect()
+}
 
 /// Whether `code` declares or defines a function called `name`: the name, then `(`, right after a
 /// type (any identifier but a keyword that can stand before a call).
@@ -405,7 +353,7 @@ fn defines_function(code: &str, name: &str) -> bool {
     false
 }
 
-fn clean(code: &str) -> String {
+fn clean(code: &str, own: &[&str]) -> String {
     let mut body = fix_defines(&strip_directives(code));
     for (from, to) in RENAMED_CALLS {
         body = rename_call(&body, from, to);
@@ -413,10 +361,8 @@ fn clean(code: &str) -> String {
     for word in KEYWORDS_440 {
         body = rename_word(&body, word, &format!("{word}_"));
     }
-    for name in BUILTINS_440 {
-        if defines_function(&body, name) {
-            body = rename_word(&body, name, &format!("{name}_"));
-        }
+    for name in own {
+        body = rename_word(&body, name, &format!("{name}_"));
     }
     // Qt's gl_FragCoord counts from the top on Vulkan and from the window, not the pass;
     // shadertoy_FragCoord is Shadertoy's, set in main().
@@ -511,6 +457,10 @@ fn rename_call(code: &str, from: &str, to: &str) -> String {
 mod tests {
     use super::*;
 
+    fn clean_alone(code: &str) -> String {
+        clean(code, &own_functions("", code))
+    }
+
     #[test]
     fn renames_only_whole_calls() {
         assert_eq!(rename_call("texture2D(a, b)", "texture2D", "texture"), "texture(a, b)");
@@ -531,18 +481,20 @@ mod tests {
     #[test]
     fn fixes_what_glsl_440_reads_differently() {
         assert_eq!(fix_defines("#define EPS.001\n  # define R(a) a\n#define X 1"), "#define EPS .001\n  # define R(a) a\n#define X 1");
-        let code = clean("float hf(sampler2D sampler, vec2 p) { float buffer = 1.; return texture(sampler, p).x + buffer + my_sampler; }");
+        let code = clean_alone("float hf(sampler2D sampler, vec2 p) { float buffer = 1.; return texture(sampler, p).x + buffer + my_sampler; }");
         assert_eq!(code, "float hf(sampler2D sampler_, vec2 p) { float buffer_ = 1.; return texture(sampler_, p).x + buffer_ + my_sampler; }");
     }
 
     #[test]
     fn renames_functions_that_are_built_in_only_in_glsl_440() {
-        let code = clean("float fma(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma(1., 2., 3.); }");
+        let code = clean_alone("float fma(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma(1., 2., 3.); }");
         assert_eq!(code, "float fma_(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma_(1., 2., 3.); }");
-        let code = clean("highp uint bitCount (uint x);\nvoid g() { uint n = bitCount(7u); }");
+        let code = clean_alone("highp uint bitCount (uint x);\nvoid g() { uint n = bitCount(7u); }");
         assert_eq!(code, "highp uint bitCount_ (uint x);\nvoid g() { uint n = bitCount_(7u); }");
         // A call alone, or a field, is left as it is.
-        assert_eq!(clean("float h() { return fma(1., 2., 3.) + s.fma; }"), "float h() { return fma(1., 2., 3.) + s.fma; }");
+        assert_eq!(clean_alone("float h() { return fma(1., 2., 3.) + s.fma; }"), "float h() { return fma(1., 2., 3.) + s.fma; }");
+        // Defined in Common, called in the pass: both sides are renamed.
+        assert_eq!(own_functions("float max3(float a, float b, float c) { return max(a, max(b, c)); }", "x = max3(1., 2., 3.);"), ["max3"]);
     }
 
     #[test]

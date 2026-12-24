@@ -9,6 +9,9 @@ Item {
 
     property var scene: null
     property var input: null
+    // The sampler settings, read through an empty object while the input is gone: Qt clears
+    // `input` before it destroys this item when the scene changes shader.
+    readonly property var sampler: root.input || ({})
     readonly property alias texture: source
     // A volume comes as its slices side by side, as many as it is high.
     readonly property vector3d resolution: root.input && root.input.kind === "volume"
@@ -32,10 +35,10 @@ Item {
         hideSource: true
         live: true
         textureSize: Qt.size(Math.max(1, picture.implicitWidth), Math.max(1, picture.implicitHeight))
-        smooth: root.input.filter !== "nearest"
-        mipmap: root.input.filter === "mipmap"
-        wrapMode: root.input.wrap === "repeat" ? ShaderEffectSource.Repeat : ShaderEffectSource.ClampToEdge
+        smooth: root.sampler.filter !== "nearest"
+        mipmap: root.sampler.filter === "mipmap"
+        wrapMode: root.sampler.wrap === "repeat" ? ShaderEffectSource.Repeat : ShaderEffectSource.ClampToEdge
         // vflip puts the picture's bottom row at v = 0, as WebGL's UNPACK_FLIP_Y does.
-        textureMirroring: root.input.vflip ? ShaderEffectSource.NoMirroring : ShaderEffectSource.MirrorVertically
+        textureMirroring: root.sampler.vflip ? ShaderEffectSource.NoMirroring : ShaderEffectSource.MirrorVertically
     }
 }
