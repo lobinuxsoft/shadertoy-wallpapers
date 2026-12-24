@@ -317,6 +317,94 @@ const KEYWORDS_440: &[&str] = &[
     "subroutine",
 ];
 
+/// Built-in functions of the GLSL 4.40 that `qsb` reads that Shadertoy's GLSL ES 3.00 lacks, so a
+/// shader may write its own, often `fma` or an integer hash's `bitCount`. glslang then reads the
+/// shader's function as a second declaration of the built-in and stops ("overloaded functions must
+/// have the same parameter precision qualifiers"). A name the shader defines is renamed throughout.
+const BUILTINS_440: &[&str] = &[
+    "fma",
+    "frexp",
+    "ldexp",
+    "packUnorm4x8",
+    "packSnorm4x8",
+    "unpackUnorm4x8",
+    "unpackSnorm4x8",
+    "packDouble2x32",
+    "unpackDouble2x32",
+    "uaddCarry",
+    "usubBorrow",
+    "umulExtended",
+    "imulExtended",
+    "bitfieldExtract",
+    "bitfieldInsert",
+    "bitfieldReverse",
+    "bitCount",
+    "findLSB",
+    "findMSB",
+    "textureQueryLod",
+    "textureQueryLevels",
+    "textureSamples",
+    "textureGather",
+    "textureGatherOffset",
+    "textureGatherOffsets",
+    "interpolateAtCentroid",
+    "interpolateAtSample",
+    "interpolateAtOffset",
+    "noise1",
+    "noise2",
+    "noise3",
+    "noise4",
+    "dFdxFine",
+    "dFdyFine",
+    "dFdxCoarse",
+    "dFdyCoarse",
+    "fwidthFine",
+    "fwidthCoarse",
+    "imageSize",
+    "imageLoad",
+    "imageStore",
+    "atomicAdd",
+    "atomicMin",
+    "atomicMax",
+    "atomicAnd",
+    "atomicOr",
+    "atomicXor",
+    "atomicExchange",
+    "atomicCompSwap",
+    "atomicCounter",
+    "atomicCounterIncrement",
+    "atomicCounterDecrement",
+    "memoryBarrier",
+    "groupMemoryBarrier",
+    "barrier",
+];
+
+/// Whether `code` declares or defines a function called `name`: the name, then `(`, right after a
+/// type (any identifier but a keyword that can stand before a call).
+fn defines_function(code: &str, name: &str) -> bool {
+    let is_ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut from = 0;
+    while let Some(found) = code[from..].find(name) {
+        let pos = from + found;
+        from = pos + name.len();
+        let before = &code[..pos];
+        let after = &code[from..];
+        if before.chars().next_back().is_some_and(is_ident)
+            || after.chars().next().is_some_and(is_ident)
+            || !after.trim_start().starts_with('(')
+        {
+            continue;
+        }
+        let head = before.trim_end();
+        let word_start = head.rfind(|c: char| !is_ident(c)).map_or(0, |i| i + 1);
+        let word = &head[word_start..];
+        if !word.is_empty() && !matches!(word, "return" | "else" | "case" | "do") {
+            return true;
+        }
+    }
+    false
+}
+
 fn clean(code: &str) -> String {
     let mut body = fix_defines(&strip_directives(code));
     for (from, to) in RENAMED_CALLS {
@@ -324,6 +412,11 @@ fn clean(code: &str) -> String {
     }
     for word in KEYWORDS_440 {
         body = rename_word(&body, word, &format!("{word}_"));
+    }
+    for name in BUILTINS_440 {
+        if defines_function(&body, name) {
+            body = rename_word(&body, name, &format!("{name}_"));
+        }
     }
     // Qt's gl_FragCoord counts from the top on Vulkan and from the window, not the pass;
     // shadertoy_FragCoord is Shadertoy's, set in main().
@@ -440,6 +533,16 @@ mod tests {
         assert_eq!(fix_defines("#define EPS.001\n  # define R(a) a\n#define X 1"), "#define EPS .001\n  # define R(a) a\n#define X 1");
         let code = clean("float hf(sampler2D sampler, vec2 p) { float buffer = 1.; return texture(sampler, p).x + buffer + my_sampler; }");
         assert_eq!(code, "float hf(sampler2D sampler_, vec2 p) { float buffer_ = 1.; return texture(sampler_, p).x + buffer_ + my_sampler; }");
+    }
+
+    #[test]
+    fn renames_functions_that_are_built_in_only_in_glsl_440() {
+        let code = clean("float fma(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma(1., 2., 3.); }");
+        assert_eq!(code, "float fma_(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma_(1., 2., 3.); }");
+        let code = clean("highp uint bitCount (uint x);\nvoid g() { uint n = bitCount(7u); }");
+        assert_eq!(code, "highp uint bitCount_ (uint x);\nvoid g() { uint n = bitCount_(7u); }");
+        // A call alone, or a field, is left as it is.
+        assert_eq!(clean("float h() { return fma(1., 2., 3.) + s.fma; }"), "float h() { return fma(1., 2., 3.) + s.fma; }");
     }
 
     #[test]

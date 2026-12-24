@@ -18,7 +18,7 @@
       {
         "name": "Buffer A",
         "type": "buffer",
-        "code": "// GLSL that WebGL takes and GLSL 4.40 used to reject, one case per line.\n#define iTime (iTime * 0.0 + 1.0)\nfloat shade(float x, vec3 iResolution) { return x / iResolution.x; }\nfloat pick(sampler2D sampler, vec2 uv) { return texture(sampler, uv).r; }\nvoid mainImage(out vec4 o, in vec2 fragCoord) {\n    float buffer = EPS;\n    vec2 g = gl_FragCoord.xy;\n    o = vec4(shade(g.x, iResolution), g.y / iResolution.y * buffer * 2.0, iTime, 1.0);\n}\n",
+        "code": "// GLSL that WebGL takes and GLSL 4.40 used to reject, one case per line.\n#define iTime (iTime * 0.0 + 1.0)\nfloat shade(float x, vec3 iResolution) { return x / iResolution.x; }\nfloat pick(sampler2D sampler, vec2 uv) { return texture(sampler, uv).r; }\nfloat fma(float a, float b, float c) { return a * b + c; }\nvoid mainImage(out vec4 o, in vec2 fragCoord) {\n    float buffer = EPS;\n    vec2 g = vec2(fma(gl_FragCoord.x, 1.0, 0.0), gl_FragCoord.y);\n    o = vec4(shade(g.x, iResolution), g.y / iResolution.y * buffer * 2.0, iTime, 1.0);\n}\n",
         "inputs": [],
         "outputs": [
           {
