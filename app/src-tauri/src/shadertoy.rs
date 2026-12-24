@@ -375,6 +375,8 @@ fn build(passes: &[RenderPass]) -> (Description, Option<String>) {
             buffer: named.iter().find(|(i, _)| *i == index).map(|(_, b)| *b),
             code: pass.code.clone(),
             qsb: None,
+            glsl: None,
+            vertex: None,
             inputs,
         };
         match kind {

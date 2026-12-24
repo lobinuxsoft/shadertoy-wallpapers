@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Lobinux
 
 // Changes the scene from one shader to the next, as the wallpaper does when another shader is
-// picked, and prints "SWITCHED <n>". The script fails on any warning printed meanwhile, such as
+// picked, and prints "SCENE <file>" as each one loads and "SWITCHED <n>" at the end. The script fails on any warning printed meanwhile, such as
 // a binding that reads the old shader's input after it is gone.
 //
 // Arguments after the file: <scene.json> <scene.json> ...
@@ -34,6 +34,7 @@ Window {
         anchors.fill: parent
         pixelRatio: 1
         description: window.load(window.args[0])
+        Component.onCompleted: console.log("SCENE " + window.args[0])
     }
 
     Timer {
@@ -48,7 +49,9 @@ Window {
                 Qt.quit();
                 return;
             }
-            scene.description = window.load(window.args[window.index % window.args.length]);
+            const next = window.args[window.index % window.args.length];
+            console.log("SCENE " + next);
+            scene.description = window.load(next);
         }
     }
 }

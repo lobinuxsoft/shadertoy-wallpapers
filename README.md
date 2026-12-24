@@ -210,15 +210,20 @@ app/tests/browser/run.sh                  # botón de la ventana y marcador, con
 
 ```bash
 app/tests/layout/run.sh                   # la ventana de la app en varios tamaños, sin desbordes
-app/tests/corpus/run.sh                   # cuántos shaders reales de Shadertoy compilan con qsb
+app/tests/corpus/run.sh                   # cuántos shaders reales compilan con qsb y con el driver
 ```
 
 `app/tests/corpus/run.sh` sin argumentos toma prestados los 267 shaders de Shadertoy de una sola
-pasada que trae kde-shader-wallpaper (no se suman a este repo) y compila los 267. La conversión
+pasada que trae kde-shader-wallpaper (no se suman a este repo), los compila con qsb y después
+los pasa uno por uno por el driver de OpenGL con la escena del plugin, porque qsb no avisa de
+todo lo que el driver rechaza. Los 267 andan en los dos pasos. La conversión
 cubre lo que WebGL acepta y GLSL 4.40 no: nombres de variables de Shadertoy usados como
 parámetros o redefinidos con `#define` (`float f(vec3 iResolution)`), palabras que en 4.40 son
 reservadas (`sampler`, `buffer`, `shared`…), `#define EPS.001`, líneas `#extension`,
-`gl_FragCoord` y canales sin nada conectado. Las pruebas lo verifican con
+`gl_FragCoord`, canales sin nada conectado y funciones propias con el nombre de una que GLSL 4.40
+ya trae (`fma`, `max3`…). Los shaders salen en GLSL 330 y 420: Qt usa 420 donde la placa lo tiene,
+porque funciones de GLSL ES como `packHalf2x16` recién existen en 4.20; en una placa más vieja el
+plugin no dibuja un shader que las use y dice por qué. Las pruebas lo verifican con
 `app/src-tauri/tests/fixtures/glsl.json`.
 
 `cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a

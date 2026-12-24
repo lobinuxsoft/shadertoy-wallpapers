@@ -24,10 +24,14 @@ pub fn locate() -> Option<PathBuf> {
 pub async fn compile(source: &Path, output: &Path) -> Result<()> {
     let qsb = locate().ok_or(Error::QsbMissing)?;
     // Not `--qt6`: it also targets GLSL 100 es / 120, which reject what Shadertoy code uses all
-    // the time (uint, bit operations, texelFetch). SPIR-V (Vulkan) is always generated; 330 and
-    // 300 es cover Qt's OpenGL and OpenGL ES back ends, the only others Plasma runs on Linux.
+    // the time (uint, bit operations, texelFetch). SPIR-V (Vulkan) is always generated; 300 es,
+    // 330 and 420 cover Qt's OpenGL ES and OpenGL back ends, the only others Plasma runs on
+    // Linux. Qt picks the highest version the OpenGL context has: 420 where it can, since GLSL
+    // ES functions such as packHalf2x16 only exist from desktop GLSL 4.20 (the 330 copy calls
+    // them all the same and the driver rejects it). Below OpenGL 4.2 it takes 330, and the
+    // plugin refuses a pass that needs 420 (convert::desktop_glsl) before the driver sees it.
     let result = Command::new(qsb)
-        .args(["--glsl", "300 es,330"])
+        .args(["--glsl", "300 es,330,420"])
         .arg("-o")
         .arg(output)
         .arg(source)

@@ -28,7 +28,13 @@ render() {
     if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
         run=(xvfb-run -a -s "-screen 0 640x480x24" "${run[@]}")
     fi
-    QML_XHR_ALLOW_FILE_READ=1 "${run[@]}"
+    # The driver's word on each shader: a compile or link failure shows only as a warning.
+    local log
+    log=$(QML_XHR_ALLOW_FILE_READ=1 "${run[@]}" 2>&1) || { echo "$log"; return 1; }
+    if grep -E "Failed to (compile|link|build)" <<<"$log"; then
+        echo "the driver rejected a shader of $1"
+        return 1
+    fi
 }
 render "$out/multipass/scene.json" "$out/shot.png"
 python3 plasma/tests/check_scene.py "$out/shot.png" "$frames"
@@ -56,6 +62,20 @@ if ! grep -q "SWITCHED 4" <<<"$log" || [ -n "$warnings" ]; then
     exit 1
 fi
 echo "ok: changing shader four times prints no warnings"
+
+# On an OpenGL older than the scene needs (here 3.3 for a pass that calls packHalf2x16), the
+# scene draws nothing and says why, instead of the driver rejecting the shader on every frame.
+old=("$qml" plasma/tests/OldGLTest.qml -- "$out/glsl/scene.json")
+if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    old=(xvfb-run -a -s "-screen 0 640x480x24" "${old[@]}")
+fi
+log=$(QML_XHR_ALLOW_FILE_READ=1 "${old[@]}" 2>&1 || true)
+if ! grep -q "OLD GL true Este shader necesita OpenGL 4.2" <<<"$log" || grep -q "Failed to" <<<"$log"; then
+    echo "an OpenGL too old for the scene is not refused:"
+    grep -E "OLD GL|Failed to|error" <<<"$log" | head -10
+    exit 1
+fi
+echo "ok: an OpenGL too old for the scene draws nothing and says so"
 
 # Left alone, a scene with buffers must not redraw: the plugin steps it at its FPS limit.
 idle=("$qml" plasma/tests/IdleTest.qml -- "$out/multipass/scene.json")

@@ -109,6 +109,15 @@ pub struct Pass {
     /// Compiled shader pack, only in the plugin's copy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub qsb: Option<String>,
+    /// Lowest desktop GLSL version the pass runs on (330 or 420), only in the plugin's copy: the
+    /// plugin shows an error instead of drawing on an older OpenGL, where the driver would reject
+    /// the shader on every frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glsl: Option<u32>,
+    /// Compiled vertex shader the pass draws with (the plugin's `pass.vert`), only in the
+    /// plugin's copy. Saved shaders from before it use Qt's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vertex: Option<String>,
     pub inputs: Vec<Input>,
 }
 

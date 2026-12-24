@@ -18,6 +18,7 @@ const ID: &str = "ar.lobinux.shadertoywallpaper";
 /// Written next to the installed plugin: the hash of the files the app installed.
 const MARKER: &str = ".shadertoy-wallpapers-installed";
 const DEFAULT_SHADER: &str = "contents/shaders/default.frag";
+const VERTEX_SHADER: &str = "contents/shaders/pass.vert";
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -61,6 +62,12 @@ pub fn fingerprint() -> String {
     hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// The vertex shader every pass draws with (see `pass.vert`); the app compiles it into each saved
+/// shader too, with the same GLSL versions as its passes.
+pub fn vertex_source() -> &'static [u8] {
+    PACKAGE.get_file(VERTEX_SHADER).map_or(&[], |f| f.contents())
+}
+
 pub fn install_dir() -> Result<PathBuf> {
     Ok(dirs::data_dir().ok_or(Error::NoDataDir)?.join("plasma/wallpapers").join(ID))
 }
@@ -89,8 +96,12 @@ pub async fn sync_into(dir: &Path) -> Result<Sync> {
         fs::write(&target, bytes).await?;
     }
     // Without qsb the plugin still works with a chosen shader; only its built-in one is missing.
-    let source = staging.join(DEFAULT_SHADER);
-    let _ = crate::qsb::compile(&source, &source.with_extension("frag.qsb")).await;
+    for shader in [DEFAULT_SHADER, VERTEX_SHADER] {
+        let source = staging.join(shader);
+        let mut packed = source.clone().into_os_string();
+        packed.push(".qsb");
+        let _ = crate::qsb::compile(&source, Path::new(&packed)).await;
+    }
     fs::write(staging.join(MARKER), format!("{wanted}\n")).await?;
 
     let old = parent.join(format!(".{ID}.old"));
@@ -108,6 +119,29 @@ pub async fn sync_into(dir: &Path) -> Result<Sync> {
 mod tests {
     use super::*;
 
+    /// OpenGL refuses to link a vertex and a fragment shader whose blocks of one name differ, so
+    /// the plugin's shaders carry the passes' block word for word.
+    #[test]
+    fn shaders_share_the_passes_uniform_block() {
+        let block = |text: &str| {
+            let start = text.find("layout(std140, binding = 0) uniform buf {").unwrap();
+            text[start..start + text[start..].find("};").unwrap()].to_owned()
+        };
+        let passes = block(&crate::convert::to_qt6("", &crate::description::Pass {
+            kind: crate::description::PassKind::Image,
+            buffer: None,
+            code: "void mainImage(out vec4 c, in vec2 f) { c = vec4(1); }".into(),
+            qsb: None,
+            glsl: None,
+            vertex: None,
+            inputs: Vec::new(),
+        }));
+        for shader in [VERTEX_SHADER, DEFAULT_SHADER] {
+            let text = std::str::from_utf8(PACKAGE.get_file(shader).unwrap().contents()).unwrap();
+            assert_eq!(block(text), passes, "{shader}");
+        }
+    }
+
     #[tokio::test]
     async fn installs_once_and_replaces_another_version() {
         let root = std::env::temp_dir().join(format!("plugin-sync-{}", std::process::id()));
@@ -117,6 +151,7 @@ mod tests {
         assert_eq!(sync_into(&dir).await.unwrap(), Sync::Installed);
         assert!(dir.join("metadata.json").is_file());
         assert!(dir.join("contents/ui/scene/ShadertoyScene.qml").is_file());
+        assert!(!vertex_source().is_empty());
         assert_eq!(sync_into(&dir).await.unwrap(), Sync::Current);
 
         // A copy installed by hand (no marker) or by an older app is replaced, extra files too.

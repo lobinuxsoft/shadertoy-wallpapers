@@ -319,6 +319,24 @@ const KEYWORDS_440: &[&str] = &[
     "subroutine",
 ];
 
+/// GLSL ES 3.00 functions that desktop GLSL only has from 4.10 or 4.20.
+const NEEDS_420: &[&str] = &[
+    "packHalf2x16",
+    "unpackHalf2x16",
+    "packSnorm2x16",
+    "unpackSnorm2x16",
+    "packUnorm2x16",
+    "unpackUnorm2x16",
+];
+
+/// Lowest desktop GLSL version a pass's compiled shader runs on: 420 when it calls a function
+/// of [`NEEDS_420`], in Common or in the pass, else 330.
+pub fn desktop_glsl(common: &str, pass: &str) -> u32 {
+    // A call is there when renaming the calls changes the code.
+    let calls = |code: &str, name: &str| rename_call(code, name, "") != code;
+    if NEEDS_420.iter().any(|name| calls(common, name) || calls(pass, name)) { 420 } else { 330 }
+}
+
 /// The names in [`BUILTINS_440`] that the shader declares or defines itself, in Common or in
 /// the pass. glslang reads such a function as a second declaration of its built-in and stops
 /// ("overloaded functions must have the same parameter precision qualifiers"), so each is renamed
@@ -498,6 +516,13 @@ mod tests {
     }
 
     #[test]
+    fn knows_which_shaders_need_glsl_420() {
+        assert_eq!(desktop_glsl("", "o = vec4(unpackHalf2x16(u), 0., 1.);"), 420);
+        assert_eq!(desktop_glsl("uint p(vec2 v) { return packHalf2x16 (v); }", "o = vec4(1);"), 420);
+        assert_eq!(desktop_glsl("", "float mypackHalf2x16 = 1.; o = vec4(floatBitsToUint(1.));"), 330);
+    }
+
+    #[test]
     fn keeps_line_numbers() {
         assert_eq!(strip_directives("#version 300 es\nprecision highp float;\nvoid x();"), "\n\nvoid x();");
     }
@@ -550,7 +575,7 @@ mod corpus {
                         vflip: true,
                     })
                     .collect();
-                let pass = Pass { kind: PassKind::Image, buffer: None, code, qsb: None, inputs };
+                let pass = Pass { kind: PassKind::Image, buffer: None, code, qsb: None, glsl: None, vertex: None, inputs };
                 let name = file.file_stem().unwrap().to_string_lossy().into_owned();
                 let adapted = out.join(format!("{name}.frag"));
                 std::fs::write(&adapted, super::to_qt6("", &pass)).unwrap();
