@@ -3436,6 +3436,7 @@ dependencies = [
  "base64 0.23.1",
  "dirs",
  "futures",
+ "glib",
  "include_dir",
  "keyring",
  "png",

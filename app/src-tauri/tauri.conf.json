@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Shadertoy Wallpapers",
+  "productName": "shadertoy-wallpapers",
   "version": "0.1.0",
   "identifier": "ar.lobinux.shadertoywallpapers",
   "build": {
@@ -42,11 +42,13 @@
     "license": "GPL-3.0-or-later",
     "linux": {
       "deb": {
+        "desktopTemplate": "linux/desktop.hbs",
         "depends": [
           "qt6-shader-baker"
         ]
       },
       "rpm": {
+        "desktopTemplate": "linux/desktop.hbs",
         "depends": [
           "qt6-qtshadertools"
         ]

@@ -2,6 +2,7 @@ mod api_key;
 mod browser;
 mod builtins;
 mod cache;
+mod desktop;
 mod convert;
 mod description;
 mod error;
@@ -220,6 +221,10 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 pub fn run() {
     if let Some(code) = graphics::relaunch_if_marked() {
         std::process::exit(code);
+    }
+    desktop::announce();
+    if let Err(e) = desktop::ensure_entry() {
+        eprintln!("could not write the app's desktop entry: {e}");
     }
     let result = setup(tauri::Builder::default()).run(tauri::generate_context!());
     if let Err(e) = result {
