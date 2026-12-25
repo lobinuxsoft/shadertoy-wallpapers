@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/lobinuxsoft/shadertoy-wallpapers/compare/v0.2.0...v0.2.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* AppImage runs qsb with the system's libraries ([#10](https://github.com/lobinuxsoft/shadertoy-wallpapers/issues/10)) ([953b388](https://github.com/lobinuxsoft/shadertoy-wallpapers/commit/953b388addcfb5bee8c3fe31d0af34f7d4a3424f))
+
 ## [0.2.0](https://github.com/lobinuxsoft/shadertoy-wallpapers/compare/v0.1.0...v0.2.0) (2026-12-25)
 
 
