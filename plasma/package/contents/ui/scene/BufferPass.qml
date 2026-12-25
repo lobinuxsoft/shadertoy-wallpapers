@@ -11,7 +11,7 @@ Item {
 
     property var scene: null
     property string letter
-    readonly property var sampler: scene ? scene.bufferSampler(letter) : ({})
+    readonly property var sampler: (scene && scene.bufferSampler(letter)) || ({})
     readonly property alias output: output
     readonly property alias effect: node.effect
 

@@ -51,6 +51,8 @@ Item {
 
         anchors.fill: parent
         fragmentShader: node.pass && node.pass.qsb ? node.scene.fileUrl(node.pass.qsb) : ""
+        // Shaders saved before the app compiled one have only GLSL 330 and go with Qt's own.
+        vertexShader: node.pass && node.pass.vertex ? node.scene.fileUrl(node.pass.vertex) : ""
         blending: false
     }
 }

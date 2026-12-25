@@ -19,7 +19,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
 input[type="file"] { max-width: 100%; min-width: 0; }
 input[type="checkbox"] { margin: 0; }
 select { padding: 0.25rem 0.4rem; border-radius: 6px; border: 1px solid #3a3d46; background: #1d1f25; color: inherit; }
-.layout { display: grid; grid-template-rows: auto auto auto 1fr auto; height: 100vh; }
+/* A column, not a grid of fixed rows: the warnings above main come and go, and main always
+   takes the height that is left, so nothing is left empty under the footer. */
+.layout { display: flex; flex-direction: column; height: 100vh; }
+.layout > * { flex: none; }
+.layout > main { flex: 1 1 auto; min-height: 0; }
 header { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; padding: 0.8rem 1rem; border-bottom: 1px solid #262830; }
 header nav, header form, .actions, .pager { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 header form { flex: 1 1 16rem; }
@@ -44,7 +48,7 @@ main { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr); 
 .description { white-space: pre-wrap; max-height: 8rem; overflow-y: auto; color: #b8bac2; }
 .api-key, .warning { margin: 0.8rem 1rem; }
 .warning { color: #ffb74d; }
-footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem; max-height: 8rem; overflow-y: auto; color: #b8bac2; }
+footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem; max-height: 30vh; overflow-y: auto; color: #b8bac2; white-space: pre-wrap; }
 .tags { margin: 0.2rem 0 0; font-size: 0.8rem; color: #8a8d96; }
 .tags .warning { margin: 0; }
 .card.unsupported { opacity: 0.6; }
@@ -82,3 +86,10 @@ button.danger { background: #8e2430; }
   .list { border-right: none; border-bottom: 1px solid #262830; max-height: 45vh; }
   .preview { overflow: visible; }
 }
+
+.updates { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
+button.primary { background: #3d5afe; border-color: #3d5afe; }
+.about-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 10; }
+.about { background: #1d1f25; border: 1px solid #262830; border-radius: 10px; padding: 1.2rem 1.4rem; max-width: 32rem; max-height: 100%; overflow-y: auto; }
+.about h2 { margin-top: 0; }
+.about .muted { color: #9fa8da; }

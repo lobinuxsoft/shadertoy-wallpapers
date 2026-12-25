@@ -21,6 +21,8 @@ const COMMANDS: &[&str] = &[
     "has_api_key",
     "qsb_available",
     "graphics_report",
+    "sync_plugin",
+    "update_mode",
     "retry_without_dmabuf",
 ];
 

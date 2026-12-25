@@ -52,9 +52,21 @@ Item {
                                     bufferD.item ? bufferD.item.effect : null,
                                     cubeLoader.item ? cubeLoader.item.effect : null,
                                     image.effect].filter(e => e !== null)
-    readonly property bool failed: effects.some(e => e.status === ShaderEffect.Error)
-    readonly property string log: effects.filter(e => e.status === ShaderEffect.Error)
-                                         .map(e => e.label + ": " + e.log).join("\n")
+    /// Desktop GLSL version the passes need (the app writes 330 or 420 for each), and the one this
+    /// OpenGL context has. On an older context the driver would reject a pass on every frame,
+    /// which ShaderEffect.status does not report, so the scene draws nothing and says why.
+    readonly property int glslNeeded: Math.max(330, ...passes.map(p => p.glsl || 330))
+    readonly property bool desktopGL: GraphicsInfo.api === GraphicsInfo.OpenGL
+                                      && GraphicsInfo.renderableType !== GraphicsInfo.SurfaceFormatOpenGLES
+    /// 0 while unknown (before the scene is in a window, or not desktop OpenGL). Tests set it.
+    property int glslAvailable: desktopGL && GraphicsInfo.majorVersion > 0
+        ? GraphicsInfo.majorVersion * 100 + GraphicsInfo.minorVersion * 10 : 0
+    readonly property bool tooOld: glslAvailable > 0 && glslAvailable < glslNeeded
+    readonly property bool failed: tooOld || effects.some(e => e.status === ShaderEffect.Error)
+    readonly property string log: tooOld
+        ? "Este shader necesita OpenGL " + (glslNeeded / 100).toFixed(1) + " y la placa da OpenGL "
+          + (glslAvailable / 100).toFixed(1) + "."
+        : effects.filter(e => e.status === ShaderEffect.Error).map(e => e.label + ": " + e.log).join("\n")
 
     /// Draws every offscreen pass once with the current uniforms. Call it after each change of
     /// iTime / iFrame: the passes' textures are not live, so nothing redraws between steps.
@@ -93,28 +105,28 @@ Item {
 
     Loader {
         id: bufferA
-        active: root.bufferPass("A") !== null
+        active: !root.tooOld && root.bufferPass("A") !== null
         sourceComponent: Component {
             BufferPass { scene: root; letter: "A" }
         }
     }
     Loader {
         id: bufferB
-        active: root.bufferPass("B") !== null
+        active: !root.tooOld && root.bufferPass("B") !== null
         sourceComponent: Component {
             BufferPass { scene: root; letter: "B" }
         }
     }
     Loader {
         id: bufferC
-        active: root.bufferPass("C") !== null
+        active: !root.tooOld && root.bufferPass("C") !== null
         sourceComponent: Component {
             BufferPass { scene: root; letter: "C" }
         }
     }
     Loader {
         id: bufferD
-        active: root.bufferPass("D") !== null
+        active: !root.tooOld && root.bufferPass("D") !== null
         sourceComponent: Component {
             BufferPass { scene: root; letter: "D" }
         }
@@ -122,7 +134,7 @@ Item {
 
     Loader {
         id: volumeLoader
-        active: root.volumePass !== null
+        active: !root.tooOld && root.volumePass !== null
         sourceComponent: Component {
             VolumePass { scene: root }
         }
@@ -130,7 +142,7 @@ Item {
 
     Loader {
         id: cubeLoader
-        active: root.cubePass !== null
+        active: !root.tooOld && root.cubePass !== null
         sourceComponent: Component {
             CubePass { scene: root }
         }
@@ -140,7 +152,8 @@ Item {
         id: image
         anchors.fill: parent
         scene: root
-        pass: root.imagePass
+        pass: root.tooOld ? null : root.imagePass
+        visible: !root.tooOld
         label: "Image"
     }
 }

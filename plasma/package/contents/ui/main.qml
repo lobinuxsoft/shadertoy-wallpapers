@@ -23,7 +23,8 @@ WallpaperItem {
     // Without a chosen shader the bundled one plays, so the plugin works before the app is used.
     readonly property var description: {
         if (sceneText.length === 0)
-            return { "passes": [{ "kind": "image", "qsb": Qt.resolvedUrl("../shaders/default.frag.qsb").toString(), "inputs": [] }] };
+            return { "passes": [{ "kind": "image", "qsb": Qt.resolvedUrl("../shaders/default.frag.qsb").toString(),
+                                 "vertex": Qt.resolvedUrl("../shaders/pass.vert.qsb").toString(), "inputs": [] }] };
         try {
             return JSON.parse(sceneText);
         } catch (e) {

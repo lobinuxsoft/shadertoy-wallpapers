@@ -6,6 +6,7 @@
 
 use std::fmt::Write as _;
 
+use crate::builtins::BUILTINS_440;
 use crate::description::{Input, InputKind, Pass, PassKind};
 
 const HEADER: &str = r"#version 440
@@ -228,8 +229,9 @@ pub fn to_qt6(common: &str, pass: &Pass) -> String {
     if !volumes.is_empty() {
         out.push_str(&VOLUME_HELPERS.replace("PREFIX", if cube { "shadertoy_volume" } else { "texture" }));
     }
+    let own = own_functions(common, &pass.code);
     let clean_pass = |code: &str| {
-        let mut code = clean(code);
+        let mut code = clean(code, &own);
         // With both kinds of 3D lookups in one pass, calls on a volume channel by name go to
         // the volume functions; the texture() overload belongs to the cubemap.
         if cube {
@@ -317,13 +319,68 @@ const KEYWORDS_440: &[&str] = &[
     "subroutine",
 ];
 
-fn clean(code: &str) -> String {
+/// GLSL ES 3.00 functions that desktop GLSL only has from 4.10 or 4.20.
+const NEEDS_420: &[&str] = &[
+    "packHalf2x16",
+    "unpackHalf2x16",
+    "packSnorm2x16",
+    "unpackSnorm2x16",
+    "packUnorm2x16",
+    "unpackUnorm2x16",
+];
+
+/// Lowest desktop GLSL version a pass's compiled shader runs on: 420 when it calls a function
+/// of [`NEEDS_420`], in Common or in the pass, else 330.
+pub fn desktop_glsl(common: &str, pass: &str) -> u32 {
+    // A call is there when renaming the calls changes the code.
+    let calls = |code: &str, name: &str| rename_call(code, name, "") != code;
+    if NEEDS_420.iter().any(|name| calls(common, name) || calls(pass, name)) { 420 } else { 330 }
+}
+
+/// The names in [`BUILTINS_440`] that the shader declares or defines itself, in Common or in
+/// the pass. glslang reads such a function as a second declaration of its built-in and stops
+/// ("overloaded functions must have the same parameter precision qualifiers"), so each is renamed
+/// in both, calls included: GLSL ES has no such built-in, so every call means the shader's own.
+fn own_functions(common: &str, pass: &str) -> Vec<&'static str> {
+    BUILTINS_440.iter().copied().filter(|name| defines_function(common, name) || defines_function(pass, name)).collect()
+}
+
+/// Whether `code` declares or defines a function called `name`: the name, then `(`, right after a
+/// type (any identifier but a keyword that can stand before a call).
+fn defines_function(code: &str, name: &str) -> bool {
+    let is_ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut from = 0;
+    while let Some(found) = code[from..].find(name) {
+        let pos = from + found;
+        from = pos + name.len();
+        let before = &code[..pos];
+        let after = &code[from..];
+        if before.chars().next_back().is_some_and(is_ident)
+            || after.chars().next().is_some_and(is_ident)
+            || !after.trim_start().starts_with('(')
+        {
+            continue;
+        }
+        let head = before.trim_end();
+        let word_start = head.rfind(|c: char| !is_ident(c)).map_or(0, |i| i + 1);
+        let word = &head[word_start..];
+        if !word.is_empty() && !matches!(word, "return" | "else" | "case" | "do") {
+            return true;
+        }
+    }
+    false
+}
+
+fn clean(code: &str, own: &[&str]) -> String {
     let mut body = fix_defines(&strip_directives(code));
     for (from, to) in RENAMED_CALLS {
         body = rename_call(&body, from, to);
     }
     for word in KEYWORDS_440 {
         body = rename_word(&body, word, &format!("{word}_"));
+    }
+    for name in own {
+        body = rename_word(&body, name, &format!("{name}_"));
     }
     // Qt's gl_FragCoord counts from the top on Vulkan and from the window, not the pass;
     // shadertoy_FragCoord is Shadertoy's, set in main().
@@ -418,6 +475,10 @@ fn rename_call(code: &str, from: &str, to: &str) -> String {
 mod tests {
     use super::*;
 
+    fn clean_alone(code: &str) -> String {
+        clean(code, &own_functions("", code))
+    }
+
     #[test]
     fn renames_only_whole_calls() {
         assert_eq!(rename_call("texture2D(a, b)", "texture2D", "texture"), "texture(a, b)");
@@ -438,8 +499,27 @@ mod tests {
     #[test]
     fn fixes_what_glsl_440_reads_differently() {
         assert_eq!(fix_defines("#define EPS.001\n  # define R(a) a\n#define X 1"), "#define EPS .001\n  # define R(a) a\n#define X 1");
-        let code = clean("float hf(sampler2D sampler, vec2 p) { float buffer = 1.; return texture(sampler, p).x + buffer + my_sampler; }");
+        let code = clean_alone("float hf(sampler2D sampler, vec2 p) { float buffer = 1.; return texture(sampler, p).x + buffer + my_sampler; }");
         assert_eq!(code, "float hf(sampler2D sampler_, vec2 p) { float buffer_ = 1.; return texture(sampler_, p).x + buffer_ + my_sampler; }");
+    }
+
+    #[test]
+    fn renames_functions_that_are_built_in_only_in_glsl_440() {
+        let code = clean_alone("float fma(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma(1., 2., 3.); }");
+        assert_eq!(code, "float fma_(float a, float b, float c) { return a * b + c; }\nfloat f() { return fma_(1., 2., 3.); }");
+        let code = clean_alone("highp uint bitCount (uint x);\nvoid g() { uint n = bitCount(7u); }");
+        assert_eq!(code, "highp uint bitCount_ (uint x);\nvoid g() { uint n = bitCount_(7u); }");
+        // A call alone, or a field, is left as it is.
+        assert_eq!(clean_alone("float h() { return fma(1., 2., 3.) + s.fma; }"), "float h() { return fma(1., 2., 3.) + s.fma; }");
+        // Defined in Common, called in the pass: both sides are renamed.
+        assert_eq!(own_functions("float max3(float a, float b, float c) { return max(a, max(b, c)); }", "x = max3(1., 2., 3.);"), ["max3"]);
+    }
+
+    #[test]
+    fn knows_which_shaders_need_glsl_420() {
+        assert_eq!(desktop_glsl("", "o = vec4(unpackHalf2x16(u), 0., 1.);"), 420);
+        assert_eq!(desktop_glsl("uint p(vec2 v) { return packHalf2x16 (v); }", "o = vec4(1);"), 420);
+        assert_eq!(desktop_glsl("", "float mypackHalf2x16 = 1.; o = vec4(floatBitsToUint(1.));"), 330);
     }
 
     #[test]
@@ -495,7 +575,7 @@ mod corpus {
                         vflip: true,
                     })
                     .collect();
-                let pass = Pass { kind: PassKind::Image, buffer: None, code, qsb: None, inputs };
+                let pass = Pass { kind: PassKind::Image, buffer: None, code, qsb: None, glsl: None, vertex: None, inputs };
                 let name = file.file_stem().unwrap().to_string_lossy().into_owned();
                 let adapted = out.join(format!("{name}.frag"));
                 std::fs::write(&adapted, super::to_qt6("", &pass)).unwrap();

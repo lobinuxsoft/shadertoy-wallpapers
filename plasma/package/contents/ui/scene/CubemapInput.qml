@@ -11,6 +11,9 @@ Item {
 
     property var scene: null
     property var input: null
+    // The sampler settings, read through an empty object while the input is gone: Qt clears
+    // `input` before it destroys this item when the scene changes shader.
+    readonly property var sampler: root.input || ({})
     readonly property int face: Math.max(1, first.implicitWidth)
     readonly property alias texture: source
     readonly property vector3d resolution: Qt.vector3d(face, face, 1)
@@ -41,7 +44,7 @@ Item {
                 source: root.scene ? root.scene.fileUrl(modelData) : ""
                 asynchronous: true
                 // OpenGL reads a face's first row at t = 0; vflip asks for the bottom row there.
-                mirrorVertically: root.input.vflip
+                mirrorVertically: root.sampler.vflip
             }
         }
     }
@@ -54,8 +57,8 @@ Item {
         hideSource: true
         live: true
         textureSize: Qt.size(root.face * 3, root.face * 2)
-        smooth: root.input.filter !== "nearest"
-        mipmap: root.input.filter === "mipmap"
+        smooth: root.sampler.filter !== "nearest"
+        mipmap: root.sampler.filter === "mipmap"
         wrapMode: ShaderEffectSource.ClampToEdge
     }
 }

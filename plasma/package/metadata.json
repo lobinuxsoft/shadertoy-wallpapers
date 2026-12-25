@@ -6,6 +6,7 @@
                 "Name": "Lobinux"
             }
         ],
+        "Icon": "shadertoy-wallpapers",
         "Id": "ar.lobinux.shadertoywallpaper",
         "License": "GPL-3.0-or-later",
         "Name": "Shadertoy Wallpaper",

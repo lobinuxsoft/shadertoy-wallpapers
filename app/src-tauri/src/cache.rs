@@ -65,6 +65,11 @@ pub async fn build_scene(
     dir: &Path,
     local: impl Fn(&str) -> Result<PathBuf>,
 ) -> Result<Description> {
+    let vertex = dir.join("pass.vert");
+    fs::write(&vertex, crate::plugin::vertex_source()).await?;
+    let vertex_qsb = dir.join("pass.vert.qsb");
+    qsb::compile(&vertex, &vertex_qsb).await?;
+    let vertex_qsb = path_text(&vertex_qsb)?;
     let mut passes = Vec::with_capacity(program.passes.len());
     for pass in &program.passes {
         let stem = pass_stem(pass);
@@ -93,6 +98,8 @@ pub async fn build_scene(
             buffer: pass.buffer,
             code: String::new(),
             qsb: Some(path_text(&compiled)?),
+            glsl: Some(convert::desktop_glsl(&program.common, &pass.code)),
+            vertex: Some(vertex_qsb.clone()),
             inputs,
         });
     }

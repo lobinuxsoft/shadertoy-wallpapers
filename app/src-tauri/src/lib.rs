@@ -1,6 +1,8 @@
 mod api_key;
 mod browser;
+mod builtins;
 mod cache;
+mod desktop;
 mod convert;
 mod description;
 mod error;
@@ -8,6 +10,7 @@ mod graphics;
 mod media;
 mod paths;
 mod plasma;
+mod plugin;
 mod qsb;
 mod shadertoy;
 
@@ -146,6 +149,21 @@ fn qsb_available() -> bool {
     qsb::locate().is_some()
 }
 
+/// Puts this app's Plasma plugin in place if the installed one differs (run on start).
+#[tauri::command]
+async fn sync_plugin() -> Result<plugin::Sync> {
+    plugin::sync().await
+}
+
+/// How this copy of the app updates: "self" through the updater, or "system" when it lives in
+/// an image-based system's /usr (YaguareteOS, Bazzite…), where new versions come with the system.
+#[tauri::command]
+fn update_mode() -> &'static str {
+    let immutable = std::path::Path::new("/run/ostree-booted").exists();
+    let in_usr = std::env::current_exe().is_ok_and(|p| p.starts_with("/usr"));
+    if immutable && in_usr && std::env::var_os("APPIMAGE").is_none() { "system" } else { "self" }
+}
+
 /// Asked by the preview when it gets no WebGL2, so it can say why.
 #[tauri::command]
 fn graphics_report() -> graphics::Report {
@@ -170,6 +188,8 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         .build()
         .unwrap_or_default();
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(Http(http))
         .invoke_handler(tauri::generate_handler![
             search_shaders,
@@ -192,6 +212,8 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             has_api_key,
             qsb_available,
             graphics_report,
+            sync_plugin,
+            update_mode,
             retry_without_dmabuf,
         ])
 }
@@ -199,6 +221,10 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
 pub fn run() {
     if let Some(code) = graphics::relaunch_if_marked() {
         std::process::exit(code);
+    }
+    desktop::announce();
+    if let Err(e) = desktop::ensure_entry() {
+        eprintln!("could not write the app's desktop entry: {e}");
     }
     let result = setup(tauri::Builder::default()).run(tauri::generate_context!());
     if let Err(e) = result {

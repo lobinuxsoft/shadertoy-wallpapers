@@ -19,7 +19,9 @@ for dir in /usr/lib64/qt6/bin /usr/lib/qt6/bin /usr/lib/x86_64-linux-gnu/qt6/bin
 done
 [ -n "$qsb" ] || { echo "qsb not found: install Qt Shader Tools" >&2; exit 1; }
 
-"$qsb" --glsl "300 es,330" -o "$package/contents/shaders/default.frag.qsb" "$package/contents/shaders/default.frag"
+# Same GLSL versions as the app's qsb.rs; the vertex shader goes with them (see pass.vert).
+"$qsb" --glsl "300 es,330,420" -o "$package/contents/shaders/default.frag.qsb" "$package/contents/shaders/default.frag"
+"$qsb" --glsl "300 es,330,420" -o "$package/contents/shaders/pass.vert.qsb" "$package/contents/shaders/pass.vert"
 
 if kpackagetool6 --type Plasma/Wallpaper --show "$id" >/dev/null 2>&1; then
     kpackagetool6 --type Plasma/Wallpaper --upgrade "$package"
