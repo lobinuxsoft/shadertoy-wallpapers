@@ -1,4 +1,5 @@
 mod api_key;
+mod appimage;
 mod browser;
 mod builtins;
 mod cache;

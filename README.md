@@ -104,6 +104,8 @@ sistema. *Acerca de* muestra la versión que tenés.
   *Guardar de nuevo*.
 - **La vista previa dice que no hay WebGL2:** ver [más abajo](#si-la-vista-previa-dice-que-no-hay-webgl2).
   El fondo de Plasma no usa WebGL, así que el shader se puede guardar y usar igual.
+- **AppImage:** corre igual que instalada. Los programas del sistema que la app usa (`qsb`) arrancan
+  sin las librerías propias de la AppImage, que podrían ser más viejas que las del sistema.
 - **El ícono de la ventana sale genérico:** KDE busca el ícono en el archivo `.desktop` con el
   nombre de la app (`shadertoy-wallpapers.desktop`). Los paquetes lo instalan; corriendo la app
   desde el código, la app crea uno oculto en `~/.local/share/applications/` al abrirse. Si la
