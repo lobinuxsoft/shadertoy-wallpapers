@@ -31,6 +31,12 @@ WallpaperItem {
             return null;
         }
     }
+    /// What this screen's panels leave free, as the desktop reports it. An auto-hide panel takes
+    /// nothing; without a desktop behind (the lock screen) it is the whole wallpaper.
+    readonly property rect freeArea: {
+        const area = parent ? parent.availableScreenRect : undefined;
+        return area && area.width > 0 && area.height > 0 ? area : Qt.rect(0, 0, width, height);
+    }
     readonly property bool running: description !== null && !scene.failed && visible && !windows.shouldPause
     // The pointer is copied into the scene once per tick: changing a uniform redraws every
     // buffer, so moving the mouse would otherwise run them faster than the FPS limit.
@@ -139,13 +145,21 @@ WallpaperItem {
             : i18n("No se pudo cargar el shader:\n%1", scene.log)
     }
 
-    AuthorBadge {
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Kirigami.Units.largeSpacing * 2
-        visible: root.sceneText.length > 0
-        shaderName: root.shaderName
-        shaderAuthor: root.shaderAuthor
-        shaderId: root.shaderId
+    // Panels are drawn over the wallpaper, so the badge keeps to the part they leave free.
+    Item {
+        x: root.freeArea.x
+        y: root.freeArea.y
+        width: root.freeArea.width
+        height: root.freeArea.height
+
+        AuthorBadge {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: Kirigami.Units.largeSpacing * 2
+            visible: root.sceneText.length > 0
+            shaderName: root.shaderName
+            shaderAuthor: root.shaderAuthor
+            shaderId: root.shaderId
+        }
     }
 }
