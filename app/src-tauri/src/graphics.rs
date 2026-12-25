@@ -43,7 +43,8 @@ fn dmabuf_off() -> bool {
 
 /// The same program with the same arguments, and the DMA-BUF renderer off.
 fn relaunch() -> std::io::Result<std::process::Child> {
-    Command::new(std::env::current_exe()?).args(std::env::args_os().skip(1)).env(DMABUF, "1").spawn()
+    // From an AppImage, the AppImage itself: its mount is gone once this process ends.
+    Command::new(crate::appimage::self_path()?).args(std::env::args_os().skip(1)).env(DMABUF, "1").spawn()
 }
 
 /// On start: if an earlier run found WebGL2 only with the DMA-BUF renderer off, runs the app

@@ -22,14 +22,15 @@ pub fn announce() {
 /// Writes or removes the app's own hidden entry; see the module comment.
 pub fn ensure_entry() -> io::Result<()> {
     let Some(data_home) = dirs::data_dir() else { return Ok(()) };
-    let exe = std::env::current_exe()?;
+    let exe = crate::appimage::self_path()?;
     sync_entry(&data_home, &system_data_dirs(), &exe)
 }
 
 fn system_data_dirs() -> Vec<PathBuf> {
     let dirs = std::env::var("XDG_DATA_DIRS").ok().filter(|d| !d.is_empty());
     let dirs = dirs.as_deref().unwrap_or("/usr/local/share:/usr/share");
-    std::env::split_paths(dirs).collect()
+    // From an AppImage, its own share/ comes first and holds this app's entry: not the system's.
+    std::env::split_paths(dirs).filter(|d| !crate::appimage::is_inside(d)).collect()
 }
 
 fn entry_name() -> String {
