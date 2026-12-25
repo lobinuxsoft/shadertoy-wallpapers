@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use tokio::process::Command;
 
 use crate::error::{Error, Result};
 
@@ -30,7 +29,7 @@ pub async fn compile(source: &Path, output: &Path) -> Result<()> {
     // ES functions such as packHalf2x16 only exist from desktop GLSL 4.20 (the 330 copy calls
     // them all the same and the driver rejects it). Below OpenGL 4.2 it takes 330, and the
     // plugin refuses a pass that needs 420 (convert::desktop_glsl) before the driver sees it.
-    let result = Command::new(qsb)
+    let result = crate::appimage::host_command(qsb)
         .args(["--glsl", "300 es,330,420"])
         .arg("-o")
         .arg(output)
