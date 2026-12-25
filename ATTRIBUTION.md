@@ -1,0 +1,9 @@
+# Atribuciones
+
+| Qué | De dónde | Licencia |
+|---|---|---|
+| Encabezado GLSL 440 y limpiezas del adaptador (`app/src-tauri/src/convert.rs`) | [y4my4my4m/kde-shader-wallpaper](https://github.com/y4my4my4m/kde-shader-wallpaper), `src/import/shaderconverter.cpp` | GPL-3.0-or-later |
+| Detección de ventanas a pantalla completa (`plasma/package/contents/ui/WindowWatcher.qml`) | [y4my4my4m/kde-shader-wallpaper](https://github.com/y4my4my4m/kde-shader-wallpaper), `package/contents/ui/WindowModel.qml` (Rog131, adhe, Luis Bocanegra) | GPL-2.0-or-later |
+
+Los shaders que baja la app son de sus autores y se usan con la licencia que cada uno puso en
+Shadertoy (por defecto, CC BY-NC-SA 3.0). Por eso el autor se muestra siempre, en la app y en el fondo.

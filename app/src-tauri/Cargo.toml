@@ -1,0 +1,51 @@
+[package]
+name = "shadertoy-wallpapers"
+version = "0.1.0"
+description = "Busca shaders de Shadertoy y los prepara como fondo de KDE Plasma"
+authors = ["Lobinux"]
+license = "GPL-3.0-or-later"
+edition = "2024"
+
+[lib]
+name = "shadertoy_wallpapers_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = ["devtools"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["process", "fs"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "query"] }
+futures = "0.3.34"
+# 5.x on purpose: tauri and keyring already pull zbus 5, so 6 would ship two D-Bus stacks.
+zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
+keyring = "4.2.0"
+dirs = "7.0.0"
+sha2 = "0.11.3"
+base64 = "0.23.1"
+png = "0.18.1"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
+include_dir = "0.7.4"
+# Already in the build through tauri (GTK); used to set the program name, which is the Wayland app id.
+glib = "0.22.11"
+
+[dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
+tokio = { version = "1.55.0", features = ["macros", "rt"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+wildcard_imports = "deny"
+too_many_arguments = "deny"
+dbg_macro = "warn"
+todo = "warn"

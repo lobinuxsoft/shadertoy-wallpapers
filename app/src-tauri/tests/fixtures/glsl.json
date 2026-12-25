@@ -1,0 +1,51 @@
+{
+  "Shader": {
+    "ver": "0.1",
+    "info": {
+      "id": "tstGLS",
+      "name": "GLSL corner cases",
+      "username": "shadertoy-wallpapers",
+      "description": "fixture"
+    },
+    "renderpass": [
+      {
+        "name": "Common",
+        "type": "common",
+        "code": "#extension GL_OES_standard_derivatives : enable\n#define EPS.5\nfloat max3(float a, float b, float c) { return max(a, max(b, c)); }\n",
+        "inputs": [],
+        "outputs": []
+      },
+      {
+        "name": "Buffer A",
+        "type": "buffer",
+        "code": "// GLSL that WebGL takes and GLSL 4.40 used to reject, one case per line.\n#define iTime (iTime * 0.0 + 1.0)\nfloat shade(float x, vec3 iResolution) { return x / iResolution.x; }\nfloat pick(sampler2D sampler, vec2 uv) { return texture(sampler, uv).r; }\nfloat fma(float a, float b, float c) { return a * b + c; }\nvoid mainImage(out vec4 o, in vec2 fragCoord) {\n    // packHalf2x16 is GLSL ES 3.00 but desktop GLSL 4.20: the 330 variant fails in the driver.\n    float buffer = EPS * 2.0 * unpackHalf2x16(packHalf2x16(vec2(0.5))).x;\n    vec2 g = vec2(fma(gl_FragCoord.x, 1.0, 0.0), gl_FragCoord.y);\n    o = vec4(max3(shade(g.x, iResolution), 0.0, -1.0), g.y / iResolution.y * buffer * 2.0, iTime, 1.0);\n}\n",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "4dXGR8",
+            "channel": 0
+          }
+        ]
+      },
+      {
+        "name": "Image",
+        "type": "image",
+        "code": "// Shows Buffer A, plus iChannel3, which has nothing connected and so reads black.\nfloat pick(sampler2D sampler, vec2 uv) { return texture(sampler, uv).g; }\nvoid mainImage(out vec4 c, vec2 f) {\n    vec2 uv = f / iResolution.xy;\n    vec4 a = texture(iChannel0, uv);\n    c = vec4(a.r, pick(iChannel0, uv), a.b, 1.0) + vec4(texture(iChannel3, uv).rgb, 0.0);\n}\n",
+        "outputs": [],
+        "inputs": [
+          {
+            "id": "4dXGR8",
+            "filepath": "/media/previz/buffer00.png",
+            "type": "buffer",
+            "channel": 0,
+            "sampler": {
+              "filter": "nearest",
+              "wrap": "clamp",
+              "vflip": "true"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

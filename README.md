@@ -1,0 +1,328 @@
+# Shadertoy Wallpapers
+
+Fondos de pantalla animados para KDE Plasma 6 con shaders de [Shadertoy](https://www.shadertoy.com).
+Proyecto aparte; más adelante se suma a YaguareteOS.
+
+Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy. Cada shader es de su autor y
+conserva la licencia que eligió en Shadertoy (si no dice nada, CC BY-NC-SA 3.0).
+
+Son dos piezas:
+
+- **App** (`app/`, Rust + Tauri 2 + SolidJS): trae shaders de Shadertoy, los muestra en una vista
+  previa WebGL, adapta el GLSL a Qt 6, lo compila a `.qsb` con `qsb` y lo guarda en una caché con
+  nombre y autor. Desde ahí lo ponés de fondo.
+- **Plugin de fondo** (`plasma/package/`, QML): reproduce las pasadas compiladas con `ShaderEffect`,
+  les pasa tiempo, resolución y mouse, respeta un límite de FPS y se pausa con ventanas a pantalla
+  completa.
+
+Funciona con los shaders complejos de Shadertoy: **Buffer A a D** (incluso los que se leen a sí
+mismos del cuadro anterior), la pestaña **Common**, **texturas**, **cubemaps**, **texturas 3D**
+(volúmenes), **videos**, el **buffer cubemap** (Cube A) y el **buffer de volumen** (Volume A). Un fondo no tiene teclado ni sonido, así
+que el **teclado** queda siempre sin teclas apretadas, y la **música**, el **micrófono** y la
+**cámara** quedan en silencio (canal negro), igual que en Shadertoy mientras no les das permiso. En
+la vista previa de la app el teclado sí responde, salvo mientras escribís en un campo de texto.
+Volume A se dibuja con 64 vóxeles por lado: Shadertoy no publica su tamaño, y los shaders lo leen
+de `iResolution`, así que se adaptan.
+
+**El autor del shader se muestra siempre**: en la lista, en la vista previa y en una etiqueta
+sobre el fondo. No es una opción.
+
+## Estado
+
+| Pieza | Estado |
+|---|---|
+| App: compila, `cargo clippy` sin avisos, pruebas de conversión y `qsb` | Probado en la nube |
+| Conversión con 267 shaders reales | Compilan con `qsb` y pasan por el driver de OpenGL los 267 (en la nube) |
+| Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, Volume A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
+| Escena QML del plugin multipasada, con Cube A, Volume A, volúmenes, teclado y video | Probada fuera de Plasma con los mismos shaders |
+| Plugin dentro de Plasma, marcador del navegador, aplicar fondo por pantalla | Probado en una PC con KDE Plasma 6.8 y una Radeon (shaders multipasada como NfVGDm) |
+| Releases, actualizador firmado y paquetes | Paquetes armados en la nube; la primera release todavía no salió |
+
+Diferencia conocida con Shadertoy: si un buffer lee a otro que va después (A lee B), en el plugin
+puede ver a B un cuadro más nuevo que en Shadertoy. Lo normal (B lee A, un buffer se lee a sí
+mismo) se comporta igual.
+
+## Instalación
+
+Todavía no hay versiones publicadas. Cuando salga la primera, van a estar en la página de
+[releases](https://github.com/lobinuxsoft/shadertoy-wallpapers/releases) como `.rpm` (Fedora,
+Bazzite, YaguareteOS), `.deb` (Debian, Ubuntu) y AppImage, y la app se va a actualizar sola. Hasta
+entonces se compila desde el código (ver [Desarrollo](#desarrollo)).
+
+No hace falta instalar el plugin de Plasma aparte: la app lo trae adentro y lo pone en su lugar
+cada vez que se abre, si falta o si es de otra versión.
+
+## Primeros pasos
+
+1. **Traé un shader.** La forma más simple es el marcador del navegador: en la pestaña
+   *Shadertoy*, arrastrá el enlace *Shadertoy → fondo* a la barra de marcadores de tu navegador.
+   Abrí un shader en shadertoy.com, tocá el marcador y se baja un archivo
+   `<id>.shadertoy-wallpapers.json`. En la app, *Elegir archivo* y elegilo. Los otros caminos
+   están en [Cómo traer un shader](#cómo-traer-un-shader).
+2. **Miralo en la vista previa.** El shader aparece a la derecha, con su nombre y su autor. Si
+   Shadertoy no dejó bajar alguna imagen del shader, elegí una tuya para ese canal (PNG o JPEG;
+   para un cubemap, las seis caras juntas, nombradas en orden +X, -X, +Y, -Y, +Z, -Z).
+3. **Elegí cómo se dibuja:** en qué **pantallas** (la que ya tiene un shader lo dice), cuántos
+   **FPS** (15, 24, 30 o 60) y con qué **resolución** (completa, 75 %, 50 % o 33 %). Ver
+   [Cuánto consume](#cuánto-consume).
+4. **Tocá *Guardar y usar de fondo*.** La app adapta y compila cada pasada, lo guarda en *Mis
+   shaders* y lo pone de fondo en las pantallas elegidas. Con *Guardar* solo, queda guardado para
+   después. Si una pasada no compila, el error aparece abajo, con la pasada y la línea.
+
+La primera vez que la app instala o actualiza el plugin, Plasma lo toma después de reiniciarse:
+cerrá sesión y volvé a entrar (o corré `plasmashell --replace`).
+
+## Mis shaders
+
+La pestaña *Mis shaders* lista lo que guardaste. Tocá uno para verlo en la vista previa; desde
+ahí, *Usar de fondo* lo aplica con las pantallas, FPS y resolución de arriba, y *Guardar de nuevo*
+lo vuelve a compilar (sirve después de actualizar la app). *Borrar* pide confirmación y no borra un
+shader que esté de fondo en alguna pantalla; las imágenes que comparte con otro shader guardado
+quedan.
+
+También podés cambiar FPS, resolución y pausa de un fondo ya puesto desde Plasma: clic derecho en
+el escritorio → *Configurar escritorio y fondo de pantalla*, con el tipo de fondo *Fondo
+Shadertoy*. Ahí también se elige si se pausa con una ventana a pantalla completa (activado por
+defecto) o maximizada.
+
+## Actualizaciones
+
+Con las versiones publicadas, la app busca una nueva al abrirse y con el botón *Buscar
+actualización*; la baja, verifica la firma y se reinicia. Instalada en el sistema de imagen
+(YaguareteOS, Bazzite), solo avisa: la versión nueva llega con la próxima actualización del
+sistema. *Acerca de* muestra la versión que tenés.
+
+## Problemas comunes
+
+- **"No encontré qsb":** falta Qt Shader Tools (`qt6-qtshadertools` en Fedora/Bazzite,
+  `qt6-shader-baker` en Debian/Ubuntu). Sin eso la app no puede guardar shaders.
+- **El fondo no cambia o se ve el plugin viejo:** Plasma toma el plugin nuevo después de cerrar
+  sesión (o con `plasmashell --replace`).
+- **El fondo dice "Este shader necesita OpenGL 4.2…":** el shader usa funciones que tu placa no
+  tiene; el fondo no lo dibuja para no reintentar sin parar. Elegí otro.
+- **Un shader guardado con una versión vieja de la app no se ve:** abrilo en *Mis shaders* y tocá
+  *Guardar de nuevo*.
+- **La vista previa dice que no hay WebGL2:** ver [más abajo](#si-la-vista-previa-dice-que-no-hay-webgl2).
+  El fondo de Plasma no usa WebGL, así que el shader se puede guardar y usar igual.
+- **El ícono de la ventana sale genérico:** KDE busca el ícono en el archivo `.desktop` con el
+  nombre de la app (`shadertoy-wallpapers.desktop`). Los paquetes lo instalan; corriendo la app
+  desde el código, la app crea uno oculto en `~/.local/share/applications/` al abrirse. Si la
+  primera vez sigue genérico, cerrá y volvé a abrir la app.
+
+## Cómo traer un shader
+
+No hace falta API key. Hay cinco caminos:
+
+- **Marcador en tu navegador** (pestaña *Shadertoy*, recomendado): arrastrás el enlace
+  *Shadertoy → fondo* a la barra de marcadores. En la página de un shader en shadertoy.com lo
+  tocás y baja `<id>.shadertoy-wallpapers.json` con el shader que la página ya cargó y sus
+  imágenes, volúmenes y videos; lo cargás en la app. Corre en tu navegador de siempre, así que Shadertoy funciona
+  como siempre. El código está en `app/src/bookmarklet.ts`.
+- **Shadertoy dentro de la app** (pestaña *Shadertoy* → *Abrir Shadertoy*): una ventana con
+  shadertoy.com donde navegás como siempre. En la página de un shader aparece el botón **Usar como
+  fondo**: toma el shader que la página ya cargó (pasadas, código, canales, nombre y autor) y lo
+  manda a la app, que lo muestra en la vista previa para que lo guardes. Si Shadertoy pide
+  verificar que sos una persona, lo resolvés en esa ventana. La app no hace pedidos por su cuenta
+  a esas páginas: las imágenes las toma de lo que el navegador ya bajó, y si falta alguna la baja
+  al guardar o te deja elegir una propia.
+- **Pegar código**: copiás cada pestaña del editor (Common, Buffer A–D, Image) y elegís qué lee
+  cada canal (un buffer, una imagen o un cubemap de tu disco).
+- **Archivo**: el JSON del botón *Export* de tu perfil de Shadertoy (trae tus shaders).
+- **Buscar (API)**: sólo si tenés API key. Shadertoy las da a cuentas Plata u Oro, con 1000
+  consultas por mes.
+
+En cualquier shader con texturas podés cambiar la imagen de un canal por una tuya (PNG o JPEG).
+
+La lectura de la página de Shadertoy está aislada en `app/src-tauri/src/browser/inject.js`
+(sección *READER*): si Shadertoy cambia su sitio y el botón deja de encontrar el shader, es lo
+único que hay que ajustar. Ese script no toca objetos del navegador ni hace pedidos propios, y
+fuera de la página de un shader (ingreso, verificación de Cloudflare) sólo informa errores. La
+ventana sólo puede llamar a dos comandos de la app, `browser_import` y `browser_log`, y sólo desde
+shadertoy.com (`capabilities/shadertoy-browser.json`).
+
+Si algo falla en esa ventana, los errores de la página aparecen en la pestaña *Shadertoy* de la
+app, en la terminal y en `~/.local/share/shadertoy-wallpapers/browser.log`. El botón *Abrir
+inspector* (o clic derecho → *Inspeccionar elemento*) abre la consola de esa ventana.
+
+## Requisitos
+
+- KDE Plasma 6 y Qt 6 con **Qt Shader Tools** (`qsb`). En Fedora/Bazzite viene en
+  `qt6-qtshadertools` y queda en `/usr/lib64/qt6/bin/qsb`; la app lo busca ahí también.
+- Para los shaders con video, **Qt Multimedia** (`qt6-qtmultimedia` en Fedora/Bazzite; Plasma
+  suele traerlo).
+- Para compilar la app: Rust estable, Node.js y las dependencias de sistema de
+  [Tauri 2 en Linux](https://v2.tauri.app/start/prerequisites/#linux).
+- Opcional, una **API key de Shadertoy** para buscar desde la app: la creás en shadertoy.com → tu
+  perfil → *Apps* (pide cuenta Plata u Oro). La app la guarda en el llavero del sistema (KWallet /
+  Secret Service), nunca en un archivo. La API sólo devuelve los shaders que su autor publicó
+  como *Public + API*.
+
+## Si la vista previa dice que no hay WebGL2
+
+La vista previa usa WebGL2 de WebKitGTK; el fondo de Plasma no (lo dibuja Qt), así que un shader
+se puede guardar y usar de fondo igual. Si WebKit no da WebGL2, la app se vuelve a abrir sola una
+vez con `WEBKIT_DISABLE_DMABUF_RENDERER=1`, que lo arregla en muchos equipos (sobre todo con
+NVIDIA), y desde ahí arranca siempre así (lo recuerda con el archivo
+`~/.local/share/shadertoy-wallpapers/webkit-dmabuf-off`; borralo para volver atrás). Si sigue sin
+andar, la barra de abajo muestra el motivo que dio WebKit y lo que la app ve de la placa de video
+(por ejemplo, si corre dentro de un contenedor sin los drivers de NVIDIA).
+
+## Cuánto consume
+
+Cada cuadro, el shader corre una vez por píxel en cada pasada (Image, cada buffer, Cube A, Volume
+A), así que el costo crece con la resolución, los FPS y la cantidad de pantallas: cada pantalla
+elegida dibuja el shader por su cuenta. Para bajarlo, al poner el fondo (o en la configuración
+del fondo de Plasma):
+
+- **FPS:** 30 por defecto; 15 o 24 alcanzan para la mayoría.
+- **Resolución:** el shader se dibuja con menos píxeles y se agranda. Al 50 % cuesta cerca de la
+  cuarta parte, y en shaders borrosos o con grano casi no se nota.
+- **Pantallas:** elegí solo las que querés con shader.
+- **Pausa:** con una ventana a pantalla completa (activada por defecto) o maximizada.
+
+## Desarrollo
+
+La app trae adentro el plugin de Plasma: al abrirse, si el que está instalado en
+`~/.local/share/plasma/wallpapers/ar.lobinux.shadertoywallpaper/` no es el suyo (o no hay
+ninguno), lo pone en su lugar y compila el shader de muestra. Así, actualizar la app actualiza el
+plugin, se haya instalado como se haya instalado. Plasma toma el plugin nuevo después de
+reiniciarse (cerrar sesión o `plasmashell --replace`).
+
+Para probar el plugin sin la app, en desarrollo:
+
+```bash
+scripts/install_plasma.sh
+```
+
+Correr la app en modo desarrollo:
+
+```bash
+cd app && npm ci && npm run tauri dev
+```
+
+Generar los paquetes (AppImage, deb, rpm) en tu máquina, sin firmar:
+
+```bash
+cd app && npm run tauri build
+```
+
+## Releases y actualizaciones
+
+- **Versiones:** release-please mira los commits que llegan a `main` (con el formato de
+  Conventional Commits: `feat:`, `fix:`…) y mantiene abierto un PR de release con el changelog y
+  la versión nueva en `app/package.json`, `tauri.conf.json`, `Cargo.toml` y el `metadata.json` del
+  plugin. Al mergear ese PR se crea la release, y `.github/workflows/release.yml` le sube el
+  AppImage, el `.deb`, el `.rpm`, sus firmas (`.sig`) y `latest.json`.
+- **Actualizador:** la app busca una versión nueva al abrirse y con el botón *Buscar
+  actualización*, en el `latest.json` de la última release, y verifica la firma antes de
+  instalarla. Si la app está en el `/usr` de un sistema de imagen (YaguareteOS, Bazzite), avisa que
+  hay una versión nueva y que llega con la próxima actualización del sistema, porque ahí no se
+  puede escribir.
+- **Clave de firma (una sola vez):**
+  1. `cd app && npx tauri signer generate -w ~/.tauri/shadertoy-wallpapers.key` (pide una
+     contraseña; guardá la clave y la contraseña, sin ellas no se pueden publicar más
+     actualizaciones).
+  2. Copiá el contenido de `~/.tauri/shadertoy-wallpapers.key.pub` en
+     `app/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, y commitealo.
+  3. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/shadertoy-wallpapers.key` y
+     `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (escribí la contraseña).
+  Sin esto, el workflow de release se detiene con un aviso en vez de publicar algo sin firmar.
+- **Nombre en el escritorio:** `productName` es `shadertoy-wallpapers`, igual que el nombre de
+  programa con el que GTK anuncia la ventana, porque los paquetes llaman así al `.desktop` y KDE
+  busca el ícono en el `.desktop` con ese nombre. El nombre que se ve en el menú sale de
+  `app/src-tauri/linux/desktop.hbs`.
+- **Paquete para una imagen:** el `.rpm` depende de `qt6-qtshadertools` (para `qsb`) y de
+  WebKitGTK. Instalado en la imagen, la app pone el plugin de Plasma de cada usuario la primera vez
+  que la abre, y lo cambia cuando una imagen nueva trae otra versión.
+
+## Cómo funciona
+
+1. El shader llega como JSON (de la página de Shadertoy, del archivo exportado, del formulario de
+   pegar o de la API, que usan casi el mismo formato).
+2. `shadertoy.rs` arma una **descripción** del shader (`description.rs`): las pasadas en orden
+   (Volume A, Buffer A a D, Cube A, después Image), el código Common y, por canal, qué lee (un buffer, una
+   textura, un cubemap, el Cube A, el Volume A, un volumen, un video, el teclado, sonido o nada) con su filtro,
+   repetición y `vflip`. La misma descripción la usan la vista previa y
+   el plugin.
+3. La vista previa (`preview.ts`) dibuja cada buffer en dos texturas float que se alternan, así un
+   buffer lee su cuadro anterior; las texturas las baja la app y quedan en
+   `~/.local/share/shadertoy-wallpapers/media/`.
+4. Al guardar, `convert.rs` adapta cada pasada a GLSL 440 para Qt 6 (bloque uniforme con
+   `iTime`, `iFrame`, `iMouse`, `iDate`, `iResolution`, `iChannelResolution`…, un sampler por canal
+   y un `main()` con el eje Y dado vuelta) y `qsb --glsl "300 es,330"` la compila (SPIR-V va
+   siempre). No se usa `--qt6` porque también pide GLSL 100 es, que no acepta `uint` y otras cosas
+   comunes en Shadertoy.
+5. Queda todo en `~/.local/share/shadertoy-wallpapers/shaders/<id>/`: `shader.json` (la descripción
+   con el código), `<pasada>.frag` y `.frag.qsb` por pasada, `scene.json` (la copia del plugin, con
+   rutas locales) y `meta.json` con nombre, autor y enlace.
+6. *Usar de fondo* llama por D-Bus a `org.kde.PlasmaShell.evaluateScript`, que pone el plugin en
+   los escritorios de las pantallas elegidas (de la actividad actual) y le escribe la escena, el
+   nombre, el autor, el límite de FPS y la resolución. La app le pregunta a Plasma qué pantallas
+   hay con el mismo método.
+7. En el plugin, `scene/ShadertoyScene.qml` arma un `ShaderEffect` por pasada. Cada buffer se
+   dibuja en un `ShaderEffectSource` float con `recursive: true` (eso deja leer el cuadro anterior)
+   y `live: false`: se redibuja solo cuando el reloj del plugin avanza un cuadro, al ritmo del
+   límite de FPS. Con `live: true` Qt lo redibujaba en cada cuadro de la pantalla.
+   Qt Quick no tiene cubemaps: las seis caras se acomodan en una sola textura de 3×2 y el shader
+   convertido las lee con sobrecargas de `texture()`. El Cube A dibuja sus seis caras en esa misma
+   forma (caras de 1024 px, float, con realimentación). Tampoco tiene texturas 3D: la app pasa el
+   `.bin` del volumen a un PNG con las capas una al lado de la otra, y el shader lo lee con
+   `texture()` y `texelFetch()` de tres coordenadas, con interpolación hecha a mano. El Volume A
+   dibuja su volumen en esa misma forma (64 capas de 64×64, float, con realimentación); en la
+   vista previa es una textura 3D de verdad, dibujada capa por capa. El teclado es
+   una textura negra de 256×3, el sonido una de 512×2 y la cámara una de 1×1.
+
+## Pruebas
+
+```bash
+cd app/src-tauri && cargo test            # conversión y qsb (si está instalado)
+plasma/tests/run_scene_test.sh            # escena del plugin con Qt, fuera de Plasma
+app/tests/preview/run.sh                  # vista previa WebGL en WebKitGTK
+app/tests/browser/run.sh                  # botón de la ventana y marcador, contra un Shadertoy falso
+```
+
+```bash
+app/tests/layout/run.sh                   # la ventana de la app en varios tamaños, sin desbordes
+app/tests/corpus/run.sh                   # cuántos shaders reales compilan con qsb y con el driver
+```
+
+`app/tests/corpus/run.sh` sin argumentos toma prestados los 267 shaders de Shadertoy de una sola
+pasada que trae kde-shader-wallpaper (no se suman a este repo), los compila con qsb y después
+los pasa uno por uno por el driver de OpenGL con la escena del plugin, porque qsb no avisa de
+todo lo que el driver rechaza. Los 267 andan en los dos pasos. La conversión
+cubre lo que WebGL acepta y GLSL 4.40 no: nombres de variables de Shadertoy usados como
+parámetros o redefinidos con `#define` (`float f(vec3 iResolution)`), palabras que en 4.40 son
+reservadas (`sampler`, `buffer`, `shared`…), `#define EPS.001`, líneas `#extension`,
+`gl_FragCoord`, canales sin nada conectado y funciones propias con el nombre de una que GLSL 4.40
+ya trae (`fma`, `max3`…). Los shaders salen en GLSL 330 y 420: Qt usa 420 donde la placa lo tiene,
+porque funciones de GLSL ES como `packHalf2x16` recién existen en 4.20; en una placa más vieja el
+plugin no dibuja un shader que las use y dice por qué. Las pruebas lo verifican con
+`app/src-tauri/tests/fixtures/glsl.json`.
+
+`cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a
+`browser_import`, y sólo desde shadertoy.com.
+
+La escena del plugin y la vista previa dibujan los shaders de prueba
+`app/src-tauri/tests/fixtures/multipass.json` (dos buffers con realimentación, Common, una textura y
+un cubemap), `inputs.json` (Cube A, un volumen, teclado, video, música y cámara) y `volume.json`
+(Volume A, escrito como lo manda la página de Shadertoy) y revisan
+píxeles: que el buffer se lea a sí mismo y guarde floats, que la textura y las caras del cubemap
+queden derechas, que cada dirección llegue a su cara del Cube A, que el volumen dé el vóxel justo
+que el teclado quede en reposo y que el Volume A dé el vóxel justo.
+
+Para probar a mano un shader real (por ejemplo un archivo del marcador), sin sumarlo al repo:
+`SCENE_OUT=/tmp/escena SCENE_EXTRA=archivo.json cargo test fixtures_compile_with_qsb` lo arma en
+`/tmp/escena/extra/`, y `plasma/tests/SceneTest.qml` lo dibuja.
+
+## Licencia
+
+GPL-3.0-or-later. Parte del adaptador GLSL y de la detección de ventanas está portada de
+[kde-shader-wallpaper](https://github.com/y4my4my4m/kde-shader-wallpaper); el detalle está en
+[ATTRIBUTION.md](ATTRIBUTION.md).
+
+Cada shader es de su autor y conserva la licencia que eligió en Shadertoy (si no dice nada,
+CC BY-NC-SA 3.0).
+
+Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy; Shadertoy es de sus autores
+(Beautypi). El ícono de la app es propio (`app/src-tauri/icons/icon.svg`) y no usa la marca de
+Shadertoy. La app muestra lo mismo en "Acerca de".

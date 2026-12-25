@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-cubemap"
+description = "Enables the add_cubemap command without any pre-configured scope."
+commands.allow = ["add_cubemap"]
+
+[[permission]]
+identifier = "deny-add-cubemap"
+description = "Denies the add_cubemap command without any pre-configured scope."
+commands.deny = ["add_cubemap"]
