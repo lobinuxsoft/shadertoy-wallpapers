@@ -36,7 +36,7 @@ sobre el fondo. No es una opción.
 | Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, Volume A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
 | Escena QML del plugin multipasada, con Cube A, Volume A, volúmenes, teclado y video | Probada fuera de Plasma con los mismos shaders |
 | Plugin dentro de Plasma, marcador del navegador, aplicar fondo por pantalla | Probado en una PC con KDE Plasma 6.8 y una Radeon (shaders multipasada como NfVGDm) |
-| Releases, actualizador firmado y paquetes | Paquetes armados en la nube; la primera release todavía no salió |
+| Releases, actualizador firmado y paquetes | Publicados desde la 0.2.0, con las firmas verificadas |
 
 Diferencia conocida con Shadertoy: si un buffer lee a otro que va después (A lee B), en el plugin
 puede ver a B un cuadro más nuevo que en Shadertoy. Lo normal (B lee A, un buffer se lee a sí
@@ -44,10 +44,10 @@ mismo) se comporta igual.
 
 ## Instalación
 
-Todavía no hay versiones publicadas. Cuando salga la primera, van a estar en la página de
-[releases](https://github.com/lobinuxsoft/shadertoy-wallpapers/releases) como `.rpm` (Fedora,
-Bazzite, YaguareteOS), `.deb` (Debian, Ubuntu) y AppImage, y la app se va a actualizar sola. Hasta
-entonces se compila desde el código (ver [Desarrollo](#desarrollo)).
+Las versiones están en la página de
+[releases](https://github.com/lobinuxsoft/shadertoy-wallpapers/releases) como AppImage (cualquier
+distro, y lo más simple en Bazzite y YaguareteOS), `.rpm` (Fedora) y `.deb` (Debian, Ubuntu). La
+app se actualiza sola. También se puede compilar desde el código (ver [Desarrollo](#desarrollo)).
 
 No hace falta instalar el plugin de Plasma aparte: la app lo trae adentro y lo pone en su lugar
 cada vez que se abre, si falta o si es de otra versión.

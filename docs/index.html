@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Shadertoy Wallpapers</title>
+<meta name="claude:search" content="Página de Shadertoy Wallpapers, una app que pone shaders animados de fondo en KDE Plasma 6. Muestra un shader en vivo en la portada, los pasos de uso con GIF grabados en la app, qué shaders andan, cuánto consumen y cómo se instala. Colores de atardecer sobre índigo.">
+<meta name="description" content="Fondos de pantalla animados para KDE Plasma 6 con shaders de Shadertoy. Software libre, para Linux.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="Shadertoy Wallpapers">
+<meta property="og:description" content="Fondos animados para KDE Plasma 6 con shaders de Shadertoy.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://lobinuxsoft.github.io/shadertoy-wallpapers/img/olas.jpg">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero" id="inicio">
+  <canvas id="wallpaper" aria-hidden="true"></canvas>
+  <nav class="top" aria-label="Secciones">
+    <a class="brand" href="#inicio"><img src="img/icon.svg" alt="" width="36" height="36"><span>Shadertoy Wallpapers</span></a>
+    <div class="links">
+      <a href="#uso">Cómo se usa</a>
+      <a href="#shaders">Qué anda</a>
+      <a href="#instalar">Instalar</a>
+      <a href="https://github.com/lobinuxsoft/shadertoy-wallpapers">Código</a>
+    </div>
+  </nav>
+
+  <div class="pitch">
+    <h1>Tu escritorio, dibujado por un shader</h1>
+    <p>Shadertoy Wallpapers trae shaders de Shadertoy, te los muestra antes y los pone de fondo animado en KDE Plasma 6.</p>
+    <p class="cta">
+      <a class="button main" href="#instalar">Instalar</a>
+      <a class="button" href="#uso">Ver cómo se usa</a>
+    </p>
+  </div>
+
+  <div class="dock">
+    <div class="picker" role="group" aria-label="Fondo de esta página">
+      <button type="button" id="pick-olas" data-shader="olas" aria-pressed="true"><img src="img/olas.jpg" alt="" width="160" height="90"><span>Olas</span></button>
+      <button type="button" id="pick-tinta" data-shader="tinta" aria-pressed="false"><img src="img/tinta.jpg" alt="" width="160" height="90"><span>Tinta</span></button>
+      <button type="button" id="pick-aurora" data-shader="aurora" aria-pressed="false"><img src="img/aurora.jpg" alt="" width="160" height="90"><span>Aurora</span></button>
+      <button type="button" id="pick-planeta" data-shader="planeta" aria-pressed="false"><img src="img/planeta.jpg" alt="" width="160" height="90"><span>Planeta</span></button>
+      <button type="button" id="pause" class="pause" aria-pressed="false">Pausar</button>
+    </div>
+    <p class="badge" id="badge">«Olas al atardecer» por Shadertoy Wallpapers</p>
+  </div>
+</header>
+
+<main>
+<section class="band sky" id="uso">
+  <h2>Del shader al escritorio</h2>
+  <p class="lead">Todo esto está grabado con la app de verdad, en un escritorio Plasma 6 de prueba.</p>
+
+  <article class="step">
+    <div class="screen"><img src="gif/traer.gif" alt="En la app se elige un archivo y el shader aparece animado en la vista previa." width="960" height="600" loading="lazy" data-still="img/traer.jpg"></div>
+    <div class="say">
+      <h3>Traé un shader</h3>
+      <p>En la pestaña <b>Shadertoy</b>, arrastrá el marcador a la barra de tu navegador. En la página de un shader de shadertoy.com, tocalo: baja un archivo <code>.shadertoy-wallpapers.json</code>.</p>
+      <p>Cargá ese archivo en la app y lo ves animado, con su nombre y su autor. No hace falta API key.</p>
+    </div>
+  </article>
+
+  <article class="step flip">
+    <div class="screen"><img src="gif/fondo.gif" alt="Se tocan los FPS, la resolución y Guardar y usar de fondo; el shader pasa a ser el fondo del escritorio." width="960" height="600" loading="lazy" data-still="img/fondo.jpg"></div>
+    <div class="say">
+      <h3>Ponelo de fondo</h3>
+      <p>Elegí en qué pantallas, a cuántos FPS y con qué resolución. Después tocá <b>Guardar y usar de fondo</b>.</p>
+      <p>La app adapta el código a Qt, lo compila y se lo pasa a Plasma. El nombre del autor va siempre con el shader, en la app y en una etiqueta sobre el fondo.</p>
+    </div>
+  </article>
+
+  <article class="step">
+    <div class="screen"><img src="gif/mis-shaders.gif" alt="En Mis shaders se abren varios shaders guardados y se cambia el fondo entre ellos." width="960" height="600" loading="lazy" data-still="img/mis-shaders.jpg"></div>
+    <div class="say">
+      <h3>Armá tu colección</h3>
+      <p>Lo que guardás queda en <b>Mis shaders</b>. Tocá uno para verlo y <b>Usar de fondo</b> para cambiar.</p>
+      <p>Si un shader está de fondo en alguna pantalla, la app no te deja borrarlo por error.</p>
+    </div>
+  </article>
+
+  <article class="step flip">
+    <div class="screen"><img src="gif/pegar.gif" alt="Se pega el código de un shader, se elige una imagen propia para un canal y aparece en la vista previa." width="960" height="600" loading="lazy" data-still="img/pegar.jpg"></div>
+    <div class="say">
+      <h3>O pegá el tuyo</h3>
+      <p>En <b>Pegar código</b> va cada pestaña del editor: Common, Buffer A a D e Image. En cada canal elegís qué lee: un buffer, un cubemap o una imagen de tu disco.</p>
+    </div>
+  </article>
+
+  <article class="step">
+    <div class="screen"><img src="gif/plasma.gif" alt="En la configuración del escritorio de Plasma se cambian los FPS, la resolución y la pausa del fondo." width="960" height="600" loading="lazy" data-still="img/plasma.jpg"></div>
+    <div class="say">
+      <h3>Ajustalo desde Plasma</h3>
+      <p>Clic derecho en el escritorio, <b>Escritorio e imagen de fondo</b>. Ahí cambiás FPS, resolución y cuándo se pausa, sin abrir la app.</p>
+    </div>
+  </article>
+</section>
+
+<section class="band sunset" id="shaders">
+  <div class="split">
+    <div>
+      <h2>También los complicados</h2>
+      <p class="figure"><b>267</b> de 267</p>
+      <p>shaders de una pasada, los que trae kde-shader-wallpaper, compilan y pasan por el driver de OpenGL. Los de varias pasadas también andan.</p>
+    </div>
+    <dl class="inputs">
+      <div><dt>Buffer A a D</dt><dd>También los que se leen a sí mismos del cuadro anterior.</dd></div>
+      <div><dt>Common</dt><dd>Se suma a todas las pasadas.</dd></div>
+      <div><dt>Texturas y cubemaps</dt><dd>Los del shader, o imágenes tuyas en su lugar.</dd></div>
+      <div><dt>Volúmenes y video</dt><dd>Texturas 3D y videos del shader.</dd></div>
+      <div><dt>Cube A y Volume A</dt><dd>Los buffers cúbico y 3D. Volume A usa 64 vóxeles por lado.</dd></div>
+      <div><dt>Teclado, música, micrófono y cámara</dt><dd>Un fondo no los tiene: quedan sin teclas apretadas y en silencio.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band sea" id="consumo">
+  <h2>Vos decidís cuánto trabaja la placa</h2>
+  <div class="split">
+    <div class="bars" role="img" aria-label="Píxeles que se dibujan según la resolución elegida: completa 100 %, 75 % dibuja 56 %, 50 % dibuja 25 %, 33 % dibuja 11 %.">
+      <p><span>Completa</span><i style="width:100%"></i><b>100 %</b></p>
+      <p><span>75 %</span><i style="width:56%"></i><b>56 %</b></p>
+      <p><span>50 %</span><i style="width:25%"></i><b>25 %</b></p>
+      <p><span>33 %</span><i style="width:11%"></i><b>11 %</b></p>
+      <small>Píxeles por cuadro según la resolución que elijas.</small>
+    </div>
+    <div>
+      <p>El shader corre una vez por píxel, en cada pasada y en cada cuadro. Al 50 % cuesta cerca de la cuarta parte, y en shaders suaves casi no se nota.</p>
+      <p>El límite viene en 30 FPS y podés bajarlo a 15 o subirlo a 60. Cada pantalla que elijas dibuja el shader por su cuenta.</p>
+      <p>Se pausa solo cuando hay una ventana a pantalla completa y, si querés, también con una maximizada.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band deep" id="instalar">
+  <h2>Instalar</h2>
+  <p class="lead">Bajá el paquete de tu sistema de la <a href="https://github.com/lobinuxsoft/shadertoy-wallpapers/releases/latest">última versión</a>. Necesitás KDE Plasma 6.</p>
+  <div class="ways">
+    <div>
+      <h3>AppImage</h3>
+      <p>Para cualquier distro, y la mejor opción en Bazzite y otros sistemas de imagen. Se actualiza sola, con firma verificada.</p>
+      <pre><code>chmod +x shadertoy-wallpapers_*.AppImage
+./shadertoy-wallpapers_*.AppImage</code></pre>
+      <button type="button" class="copy" id="copy-appimage">Copiar</button>
+    </div>
+    <div>
+      <h3>Fedora</h3>
+      <p>El paquete <code>.rpm</code> instala también Qt Shader Tools, que compila los shaders.</p>
+      <pre><code>sudo dnf install ./shadertoy-wallpapers-*.rpm</code></pre>
+      <button type="button" class="copy" id="copy-rpm">Copiar</button>
+    </div>
+    <div>
+      <h3>Debian y Ubuntu</h3>
+      <p>El paquete <code>.deb</code>, en versiones que ya tengan Plasma 6.</p>
+      <pre><code>sudo apt install ./shadertoy-wallpapers_*.deb</code></pre>
+      <button type="button" class="copy" id="copy-deb">Copiar</button>
+    </div>
+  </div>
+  <p class="note">La primera vez que la abrís, la app instala el fondo de Plasma. Cerrá sesión y volvé a entrar para que Plasma lo tome.</p>
+
+  <h2 class="second">Si algo no anda</h2>
+  <div class="faq">
+    <details open><summary>«No encontré qsb»</summary><p>Falta Qt Shader Tools, que compila los shaders: <code>qt6-qtshadertools</code> en Fedora y Bazzite, <code>qt6-shader-baker</code> en Debian y Ubuntu.</p></details>
+    <details><summary>El fondo no cambia</summary><p>Plasma toma el fondo nuevo después de cerrar sesión, o con <code>plasmashell --replace</code>.</p></details>
+    <details><summary>«Este shader necesita OpenGL 4.2»</summary><p>Usa funciones que tu placa no tiene. El fondo no lo dibuja y te avisa: elegí otro.</p></details>
+    <details><summary>La vista previa dice que no hay WebGL2</summary><p>El fondo no usa WebGL, así que podés guardar el shader y usarlo igual. La app prueba sola otro modo de dibujo la primera vez.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="band floor">
+  <div class="split">
+    <div>
+      <h2>Los shaders son de sus autores</h2>
+      <p>Cada uno conserva la licencia que su autor eligió en Shadertoy; si no dice nada, es CC BY-NC-SA 3.0. Por eso el nombre del autor acompaña al shader en la app y en el fondo.</p>
+      <p>Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy, que es de Beautypi (Iñigo Quilez y Pol Jeremias).</p>
+    </div>
+    <div>
+      <h3>Probá con los de esta página</h3>
+      <p>Los escribimos para este sitio. Bajá uno y cargalo desde la pestaña <b>Archivo</b>:
+        <a href="shaders/olas.json" download>Olas</a>, <a href="shaders/tinta.json" download>Tinta</a>, <a href="shaders/aurora.json" download>Aurora</a> y <a href="shaders/planeta.json" download>Planeta</a>.</p>
+      <p>Desarrollado por <a href="https://github.com/lobinuxsoft">lobinuxsoft</a>. Código libre bajo <a href="https://github.com/lobinuxsoft/shadertoy-wallpapers/blob/main/LICENSE">GPL-3.0-or-later</a>, con partes de <a href="https://github.com/y4my4my4m/kde-shader-wallpaper">kde-shader-wallpaper</a>.</p>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="page.js"></script>
+</body>
+</html>
