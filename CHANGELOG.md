@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/lobinuxsoft/nanduti/compare/v0.3.0...v0.4.0) (2026-12-26)
+
+
+### Features
+
+* **app:** botón para reportar un problema, y formularios de issues en el repo ([#23](https://github.com/lobinuxsoft/nanduti/issues/23)) ([7faddd3](https://github.com/lobinuxsoft/nanduti/commit/7faddd38473153fae178c3776e6dbad8f4e7fac2))
+
 ## [0.3.0](https://github.com/lobinuxsoft/nanduti/compare/v0.2.2...v0.3.0) (2026-12-26)
 
 
