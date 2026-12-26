@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/lobinuxsoft/nanduti/compare/v0.2.2...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **app:** Abrir Shadertoy usa el navegador predeterminado ([2d4bfa8](https://github.com/lobinuxsoft/nanduti/commit/2d4bfa84fa9c0a201acb4843e9ffbc36161b4068))
+* **app:** Abrir Shadertoy usa el navegador predeterminado ([bc7229c](https://github.com/lobinuxsoft/nanduti/commit/bc7229c6748fb49b762ab1ecfba266df09e99378))
+* **app:** el diseño de la página del proyecto, y secciones más claras ([#21](https://github.com/lobinuxsoft/nanduti/issues/21)) ([1fdf6ed](https://github.com/lobinuxsoft/nanduti/commit/1fdf6ed8108da30fa2da408056f9b8a65cb11ea8))
+* **app:** la app se llama Ñandutí, inspirado en Shadertoy ([#22](https://github.com/lobinuxsoft/nanduti/issues/22)) ([20d3ce3](https://github.com/lobinuxsoft/nanduti/commit/20d3ce34a4b799a5e62efb70e3433558f3e5ecd9))
+* **app:** la ventana se abre maximizada la primera vez y después como quedó ([#20](https://github.com/lobinuxsoft/nanduti/issues/20)) ([eb670c2](https://github.com/lobinuxsoft/nanduti/commit/eb670c2e2f0124daeb00ff8e5d85f1bcbe8fcc1f))
+
 ## [0.2.2](https://github.com/lobinuxsoft/shadertoy-wallpapers/compare/v0.2.1...v0.2.2) (2026-12-25)
 
 
