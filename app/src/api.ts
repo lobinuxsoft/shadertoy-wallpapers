@@ -60,25 +60,12 @@ export const graphicsReport = () => invoke<GraphicsReport>("graphics_report");
 /** Starts the app again with WebKit's DMA-BUF renderer off; false if it already was. */
 export const retryWithoutDmabuf = () => invoke<boolean>("retry_without_dmabuf");
 export const importJson = (text: string) => invoke<Shader[]>("import_json", { text });
+/** Opens Shadertoy in the user's default browser. */
 export const openBrowser = () => invoke<void>("open_browser");
-/** Opens the web inspector of the Shadertoy window (console, network). */
-export const browserDevtools = () => invoke<void>("browser_devtools");
 /** Stores a PNG or JPEG the user chose and returns its media path (`/local/…`). */
 export const addPicture = (bytes: ArrayBuffer) => invoke<string>("add_picture", new Uint8Array(bytes));
 /** Six pictures already added, in +X, -X, +Y, -Y, +Z, -Z order; returns face 0's path. */
 export const addCubemap = (faces: string[]) => invoke<string>("add_cubemap", { faces });
-
-/** Event the Shadertoy window sends when "Usar como fondo" is pressed on a shader's page. */
-export const IMPORTED = "shader-imported";
-/** Event with an error a page in the Shadertoy window ran into. */
-export const LOGGED = "browser-log";
-
-export interface BrowserLog {
-  kind: string;
-  message: string;
-  source: string;
-  page: string;
-}
 
 /** Shadertoy's naming for cubemap faces 1 to 5, next to face 0 (same rule as the app's Rust side). */
 export const cubeFaces = (first: string) => {

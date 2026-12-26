@@ -61,7 +61,12 @@ function Choice(props: { name: string; values: number[]; value: number; text: (v
 export function WallpaperOptions() {
   return (
     <section class="wallpaper-options">
-      <h3>En tu escritorio</h3>
+      <div class="about-it">
+        <h3>En tu escritorio</h3>
+        <p class="muted">
+          Cada pantalla dibuja el shader por su cuenta. Con la resolución a la mitad cuesta cerca de la cuarta parte.
+        </p>
+      </div>
       <Show
         when={screens().length > 0}
         fallback={
@@ -90,31 +95,26 @@ export function WallpaperOptions() {
           </div>
         </fieldset>
       </Show>
-      <div class="row">
-        <Choice
-          name="FPS"
-          values={FPS}
-          value={fps()}
-          text={String}
-          onChoose={(v) => {
-            setFps(v);
-            localStorage.setItem("wallpaper.fps", String(v));
-          }}
-        />
-        <Choice
-          name="Resolución"
-          values={SCALES}
-          value={scale()}
-          text={(v) => (v === 100 ? "Completa" : `${v} %`)}
-          onChoose={(v) => {
-            setScale(v);
-            localStorage.setItem("wallpaper.scale", String(v));
-          }}
-        />
-      </div>
-      <p class="muted">
-        Cada pantalla dibuja el shader por su cuenta. Con la resolución a la mitad cuesta cerca de la cuarta parte.
-      </p>
+      <Choice
+        name="FPS"
+        values={FPS}
+        value={fps()}
+        text={String}
+        onChoose={(v) => {
+          setFps(v);
+          localStorage.setItem("wallpaper.fps", String(v));
+        }}
+      />
+      <Choice
+        name="Resolución"
+        values={SCALES}
+        value={scale()}
+        text={(v) => (v === 100 ? "Completa" : `${v} %`)}
+        onChoose={(v) => {
+          setScale(v);
+          localStorage.setItem("wallpaper.scale", String(v));
+        }}
+      />
     </section>
   );
 }

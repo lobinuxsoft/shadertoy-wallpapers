@@ -38,8 +38,8 @@ async fn search_shaders(http: State<'_, Http>, query: String, from: u32, num: u3
     shadertoy::search_shaders(&http.0, &key, query.trim(), from, num.min(MAX_PAGE)).await
 }
 
-/// Saves a shader the app already holds: from a search, the Shadertoy window, a JSON file or
-/// pasted code, possibly with pictures the user swapped in. Everything is checked again here.
+/// Saves a shader the app already holds: from a search, a JSON file or pasted code, possibly with
+/// pictures the user swapped in. Everything is checked again here.
 #[tauri::command]
 async fn save_shader(http: State<'_, Http>, shader: shadertoy::Shader) -> Result<cache::Entry> {
     cache::store(&http.0, &shader).await
@@ -57,26 +57,10 @@ async fn import_json(text: String) -> Result<Vec<shadertoy::Shader>> {
     shadertoy::parse_json(&text)
 }
 
+/// Opens Shadertoy in the user's default browser.
 #[tauri::command]
-async fn open_browser<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    browser::open(&app)
-}
-
-/// Called from shadertoy.com pages in the Shadertoy window only.
-#[tauri::command]
-async fn browser_import<R: Runtime>(app: AppHandle<R>, page: browser::PageShader) -> Result<String> {
-    browser::import(&app, page).await
-}
-
-/// Called from shadertoy.com pages in the Shadertoy window only: an error a page ran into.
-#[tauri::command]
-async fn browser_log<R: Runtime>(app: AppHandle<R>, entry: browser::LogEntry) -> Result<()> {
-    browser::log(&app, entry).await
-}
-
-#[tauri::command]
-async fn browser_devtools<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    browser::devtools(&app)
+async fn open_browser() -> Result<()> {
+    browser::open().await
 }
 
 /// A picture the user chose for a channel; the request body is the file itself.
@@ -197,9 +181,6 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             save_shader,
             import_json,
             open_browser,
-            browser_import,
-            browser_log,
-            browser_devtools,
             add_picture,
             add_cubemap,
             media,
@@ -235,7 +216,7 @@ pub fn run() {
 }
 
 /// The capabilities decide which page may call what; a mistake there either breaks the app or
-/// lets shadertoy.com reach commands it should not. These run the real capability files.
+/// lets a page from the web reach its commands. These run the real capability files.
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod acl_tests {
@@ -258,29 +239,15 @@ mod acl_tests {
     }
 
     #[test]
-    fn main_window_and_shadertoy_window_get_what_they_need_only() {
+    fn only_the_main_window_runs_commands_and_no_web_page_does() {
         let app = super::setup(mock_builder()).build(tauri::generate_context!()).expect("app builds");
         let main = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build().unwrap();
-        let browser = WebviewWindowBuilder::new(&app, super::browser::LABEL, WebviewUrl::default()).build().unwrap();
-        let local = "tauri://localhost";
-        let page = serde_json::json!({ "page": { "shader": serde_json::from_str::<serde_json::Value>(
-            include_str!("../tests/fixtures/single.json")).unwrap()["Shader"] } });
+        let other = WebviewWindowBuilder::new(&app, "other", WebviewUrl::default()).build().unwrap();
+        let ask = |window: &tauri::WebviewWindow<tauri::test::MockRuntime>, url: &str| get_ipc_response(window, request("qsb_available", url, serde_json::json!({})));
 
-        // The main window runs the app.
-        assert!(get_ipc_response(&main, request("qsb_available", local, serde_json::json!({}))).is_ok());
-        // The main window has no use for the page-only command.
-        assert!(get_ipc_response(&main, request("browser_import", local, page.clone())).is_err());
-        // shadertoy.com pages may hand over a shader…
-        let shader_page = "https://www.shadertoy.com/view/tstONE";
-        assert!(get_ipc_response(&browser, request("browser_import", shader_page, page.clone())).is_ok());
-        // …and report its errors, from any shadertoy.com page (sign-in included).
-        let entry = serde_json::json!({ "entry": { "kind": "error", "message": "x", "source": "", "page": "" } });
-        assert!(get_ipc_response(&browser, request("browser_log", "https://www.shadertoy.com/signin", entry.clone())).is_ok());
-        assert!(get_ipc_response(&browser, request("browser_log", "https://evil.example/", entry)).is_err());
-        // …and nothing else, from no other site.
-        assert!(get_ipc_response(&browser, request("save_shader", shader_page, serde_json::json!({}))).is_err());
-        assert!(get_ipc_response(&browser, request("set_api_key", shader_page, serde_json::json!({"key": "x"}))).is_err());
-        let denied = get_ipc_response(&browser, request("browser_import", "https://evil.example/view/tstONE", page));
+        assert!(ask(&main, "tauri://localhost").is_ok());
+        assert!(ask(&other, "tauri://localhost").is_err());
+        let denied = ask(&main, "https://www.shadertoy.com/view/tstONE");
         assert!(denied.is_err(), "{denied:?}");
         eprintln!("denied as expected: {}", denied.unwrap_err());
     }

@@ -43,8 +43,8 @@ pub enum Error {
     InUse(String),
     #[error("no encontré la carpeta de datos del usuario")]
     NoDataDir,
-    #[error("problema con la ventana de la app: {0}")]
-    Window(#[from] tauri::Error),
+    #[error("no pude abrir tu navegador ({0}); entrá a shadertoy.com a mano")]
+    Browser(String),
     #[error("la tarea se cortó: {0}")]
     Join(String),
 }

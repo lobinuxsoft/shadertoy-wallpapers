@@ -1,97 +1,47 @@
-//! Shadertoy inside the app: a second window on shadertoy.com where the user browses as in any
-//! browser (and passes Cloudflare's check themselves, if it shows). On a shader's page,
-//! `browser/inject.js` adds a "Usar como fondo" button that hands the shader the page already
-//! loaded to [`browser_import`]. That command only proposes it: the main window shows it in the
-//! preview, and saving or applying it is still the user's click there.
+//! Shadertoy in the user's own browser: the app opens the site there, and the bookmark
+//! (`app/src/bookmarklet.ts`) brings a shader back as a file. The app has no Shadertoy window of
+//! its own: the site refuses embedded browsers.
 
 use std::collections::HashMap;
+use std::process::Stdio;
+use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::Value;
-use serde::Serialize;
-use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
-use tokio::io::AsyncWriteExt;
+use tokio::process::Command;
 
+use crate::appimage;
 use crate::error::{Error, Result};
 use crate::media;
 use crate::shadertoy::{self, SITE};
 
-pub const LABEL: &str = "shadertoy";
-/// Event the main window listens to; carries a [`shadertoy::Shader`].
-pub const IMPORTED: &str = "shader-imported";
-/// Event with a [`LogEntry`]: an error the Shadertoy window ran into.
-pub const LOGGED: &str = "browser-log";
-/// The log file stops growing here; it is for reading a failure, not for keeping history.
-const MAX_LOG_BYTES: u64 = 1024 * 1024;
-const SCRIPT: &str = include_str!("browser/inject.js");
+/// How long the opener gets to report a failure. Still running after this, it is the browser
+/// itself (`xdg-open` turns into it on some desktops), so it is left alone.
+const OPENER_GRACE: Duration = Duration::from_secs(5);
 
-pub fn open<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
-    if let Some(window) = app.get_webview_window(LABEL) {
-        window.show()?;
-        window.set_focus()?;
-        return Ok(());
-    }
-    let url = tauri::Url::parse(SITE).map_err(|e| Error::Api(e.to_string()))?;
-    WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
-        .title("Shadertoy")
-        .inner_size(1280.0, 860.0)
-        .initialization_script(SCRIPT)
-        // Right click → Inspect, also in release builds, to read what a page complains about.
-        .devtools(true)
-        // Pages may open their own windows (sign-in helpers, links with target=_blank), as in
-        // any browser; they share this window's session. Tauri refuses them by default.
-        .on_new_window(|url, _features| {
-            if url.scheme() == "https" { NewWindowResponse::Allow } else { NewWindowResponse::Deny }
-        })
-        .build()?;
-    Ok(())
+/// Opens Shadertoy in the desktop's default browser.
+pub async fn open() -> Result<()> {
+    // The browser can inherit this command's environment, so it gets the system's one and not
+    // the AppImage's.
+    open_with(appimage::host_command("xdg-open"), OPENER_GRACE).await
 }
 
-/// Opens the web inspector of the Shadertoy window (console, network), for diagnosing.
-pub fn devtools<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
-    open(app)?;
-    if let Some(window) = app.get_webview_window(LABEL) {
-        window.open_devtools();
+async fn open_with(mut opener: Command, grace: Duration) -> Result<()> {
+    let failed = |reason: String| Error::Browser(format!("xdg-open: {reason}"));
+    let mut child = opener
+        .arg(SITE)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| failed(e.to_string()))?;
+    match tokio::time::timeout(grace, child.wait()).await {
+        Ok(Ok(status)) if !status.success() => Err(failed(status.to_string())),
+        Ok(Err(e)) => Err(failed(e.to_string())),
+        Ok(Ok(_)) | Err(_) => Ok(()),
     }
-    Ok(())
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct LogEntry {
-    pub kind: String,
-    pub message: String,
-    #[serde(default)]
-    pub source: String,
-    #[serde(default)]
-    pub page: String,
-}
-
-fn log_path() -> Result<std::path::PathBuf> {
-    Ok(crate::paths::data_root()?.join("browser.log"))
-}
-
-/// An error from a shadertoy.com page: printed to the terminal, appended to `browser.log` in
-/// the app's data folder and shown in the main window's Shadertoy tab.
-pub async fn log<R: Runtime>(app: &AppHandle<R>, mut entry: LogEntry) -> Result<()> {
-    entry.message.truncate(2000);
-    entry.source.truncate(300);
-    entry.page.truncate(300);
-    let line = format!("[{}] {} {} ({})", entry.kind, entry.message, entry.source, entry.page);
-    eprintln!("shadertoy window: {line}");
-    let path = log_path()?;
-    if let Some(dir) = path.parent() {
-        tokio::fs::create_dir_all(dir).await?;
-    }
-    let size = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
-    if size < MAX_LOG_BYTES {
-        let mut file = tokio::fs::OpenOptions::new().create(true).append(true).open(&path).await?;
-        file.write_all(format!("{line}\n").as_bytes()).await?;
-    }
-    app.emit_to("main", LOGGED, &entry)?;
-    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -103,9 +53,9 @@ pub struct PageShader {
     media: HashMap<String, String>,
 }
 
-/// A shader read from a Shadertoy page, by this window's button or by the bookmark in the
-/// user's own browser (which saves the same `{shader, media}` to a file). The pictures the page
-/// already had go to the media cache, so the app does not have to download them.
+/// A shader read from a Shadertoy page by the bookmark in the user's browser, which saves
+/// `{shader, media}` to a file. The pictures the page already had go to the media cache, so the
+/// app does not have to download them.
 pub async fn page_shader(page: PageShader) -> Result<shadertoy::Shader> {
     let shader = shadertoy::parse_page_shader(page.shader)?;
     let wanted = shader.program.media();
@@ -122,13 +72,48 @@ pub async fn page_shader(page: PageShader) -> Result<shadertoy::Shader> {
     Ok(shader)
 }
 
-/// Runs only for pages on shadertoy.com (see `capabilities/shadertoy-browser.json`).
-pub async fn import<R: Runtime>(app: &AppHandle<R>, page: PageShader) -> Result<String> {
-    let shader = page_shader(page).await?;
-    let name = shader.name.clone();
-    app.emit_to("main", IMPORTED, &shader)?;
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.set_focus();
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// A shell line standing in for `xdg-open`: `$1` is what the app asks to open, `$0` a file
+    /// for the test to look at.
+    fn opener(line: &str, file: &std::path::Path) -> Command {
+        let mut command = appimage::host_command("sh");
+        command.args(["-c", line]).arg(file);
+        command
     }
-    Ok(name)
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("stw-open-{name}-{}", std::process::id()))
+    }
+
+    #[tokio::test]
+    async fn opens_shadertoy_and_nothing_else() {
+        let file = temp("url");
+        open_with(opener("echo \"$#:$1\" > \"$0\"", &file), OPENER_GRACE).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "1:https://www.shadertoy.com\n");
+        let _ = std::fs::remove_file(file);
+    }
+
+    #[tokio::test]
+    async fn says_when_no_browser_opens() {
+        // What xdg-open answers when it finds nothing to open the address with.
+        let none = open_with(opener("exit 3", &temp("none")), OPENER_GRACE).await;
+        assert!(matches!(none, Err(Error::Browser(_))), "{none:?}");
+        let missing = open_with(Command::new("/no/such/opener"), OPENER_GRACE).await;
+        assert!(matches!(missing, Err(Error::Browser(_))), "{missing:?}");
+    }
+
+    #[tokio::test]
+    async fn a_browser_that_keeps_running_is_neither_waited_for_nor_closed() {
+        let file = temp("stays");
+        let _ = std::fs::remove_file(&file);
+        open_with(opener("sleep 1; touch \"$0\"", &file), Duration::from_millis(100)).await.unwrap();
+        assert!(!file.exists(), "it returned with the browser still running");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert!(file.exists(), "the browser went on after the app stopped waiting");
+        let _ = std::fs::remove_file(file);
+    }
 }

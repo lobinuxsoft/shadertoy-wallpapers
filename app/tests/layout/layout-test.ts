@@ -2,7 +2,6 @@
 // and three screens, and reports through document.title whether anything spills out of the
 // window or overlaps. Built with tests/layout/vite.config.ts, run by run_layout_test.py.
 
-import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 
 const shader = {
@@ -39,6 +38,7 @@ const answers: Record<string, unknown> = {
   "plugin:app|version": "0.1.0",
   cached_shader: { ...shader, id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor" },
   has_api_key: false,
+  import_json: [shader],
 };
 
 const params = new URLSearchParams(location.search);
@@ -58,6 +58,8 @@ mockIPC(
 /** Elements whose box leaves the window sideways, or text cut by its own box. */
 function problems(): string[] {
   const found: string[] = [];
+  for (const font of ["600 21px Unbounded", "15px Figtree"])
+    if (![...document.fonts].some((f) => f.status === "loaded" && font.includes(f.family.replace(/"/g, "")))) found.push(`${font} did not load`);
   const width = document.documentElement.clientWidth;
   // In a wide window the footer sits at the very bottom, with nothing empty under it.
   const footer = document.querySelector("footer")?.getBoundingClientRect();
@@ -87,12 +89,23 @@ const press = (text: string, where = "button") =>
 
 const savedTab = params.get("tab") === "Mis shaders";
 void import("../../src/index.tsx");
+// Loads the file the bookmark saves, as the user does; the mocked backend answers with `shader`.
+const loadFile = () => {
+  const input = document.querySelector<HTMLInputElement>('.steps input[type="file"]');
+  if (!input) return;
+  const files = new DataTransfer();
+  files.items.add(new File(["{}"], "abcdef.shadertoy-wallpapers.json", { type: "application/json" }));
+  input.files = files.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+};
 // The Mis shaders case opens a saved shader from its card instead of importing one.
-if (!savedTab) setTimeout(() => void emit("shader-imported", shader), 400);
+if (!savedTab) {
+  setTimeout(() => press("Traer un shader", "header button"), 300);
+  setTimeout(loadFile, 400);
+}
 // The ways of bringing a shader sit inside their own section.
 const way = ["Pegar código", "Archivo", "Buscar (API)"].includes(params.get("tab") ?? "");
 setTimeout(() => {
-  if (way) press("Traer un shader", "header button");
   if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
@@ -106,6 +119,7 @@ setTimeout(() => {
   const main = document.querySelector(".title .primary")?.getBoundingClientRect();
   if (window.innerWidth > 760 && !way && params.get("tab") !== "Acerca de" && (!main || main.bottom > window.innerHeight - 38))
     found.push(`the main button ends at ${Math.round(main?.bottom ?? -1)}px in ${window.innerHeight}px`);
+  if (!savedTab && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
   if (savedTab) {
     const title = document.querySelector(".details h2")?.textContent;
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);

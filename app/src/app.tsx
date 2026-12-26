@@ -1,10 +1,9 @@
 import { createEffect, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
 import { About } from "./about";
 import { checkForUpdate, Updates } from "./updates";
 import { loadScreens, wallpaperChoice, WallpaperOptions } from "./wallpaper";
-import type { BrowserLog, CachedShader, Input, Shader } from "./api";
+import type { CachedShader, Input, Shader } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
 import PasteForm from "./paste";
 import { Preview } from "./preview";
@@ -33,7 +32,7 @@ export default function App() {
   const [way, setWay] = createSignal<Way>("shadertoy");
   const [query, setQuery] = createSignal("");
   const [results, setResults] = createSignal<Shader[]>([]);
-  /** Shaders brought from the Shadertoy window, a JSON file or the paste form. */
+  /** Shaders brought from a JSON file (the bookmark's included) or the paste form. */
   const [imported, setImported] = createSignal<Shader[]>([]);
   const [from, setFrom] = createSignal(0);
   const [selected, setSelected] = createSignal<Shader | null>(null);
@@ -41,8 +40,6 @@ export default function App() {
   const [status, setStatus] = createSignal("");
   /** Shown over the preview whenever it has nothing to draw, so it never sits there black. */
   const [previewNote, setPreviewNote] = createSignal("Elegí un shader para verlo acá.");
-  /** Errors from the Shadertoy window, newest first. */
-  const [browserLog, setBrowserLog] = createSignal<BrowserLog[]>([]);
 
   /** Whether a section was already picked, by the user or by the first look at the cache. */
   let picked = false;
@@ -99,17 +96,6 @@ export default function App() {
       setStatus(`Sin vista previa: ${previewError}. El fondo de Plasma no usa WebGL: se puede guardar y usar igual.`);
       setPreviewNote(`Sin vista previa: ${reason}`);
     }
-    const unlisten = await listen<Shader>(api.IMPORTED, (event) => {
-      go("shadertoy");
-      bring(event.payload);
-    });
-    const unlistenLog = await listen<BrowserLog>(api.LOGGED, (event) => {
-      setBrowserLog((list) => [event.payload, ...list].slice(0, 30));
-    });
-    onCleanup(() => {
-      unlisten();
-      unlistenLog();
-    });
   });
   onCleanup(() => preview?.dispose());
 
@@ -349,44 +335,17 @@ export default function App() {
                 <button onClick={copyBookmarklet}>Copiar marcador</button>
               </li>
               <li>
-                <p>
-                  En la página de un shader de shadertoy.com, tocá el marcador: baja un archivo{" "}
-                  <code>.shadertoy-wallpapers.json</code>.
-                </p>
+                <p>Abrí Shadertoy en tu navegador de siempre y entrá a la página de un shader.</p>
+                <button onClick={() => run(api.openBrowser)}>Abrir Shadertoy</button>
               </li>
               <li>
-                <p>Cargalo acá y aparece con su vista previa:</p>
+                <p>
+                  Ahí tocá el marcador: baja un archivo <code>.shadertoy-wallpapers.json</code>. Cargalo acá y aparece con
+                  su vista previa.
+                </p>
                 <input type="file" accept=".json,application/json" onChange={(e) => importFile(e.currentTarget.files)} />
               </li>
             </ol>
-            <div class="intro">
-              <h3>Ventana de Shadertoy en la app</h3>
-              <p class="muted">
-                Shadertoy puede rechazar esta ventana (errores 403 al cargar un shader o al entrar a tu cuenta). Si te pasa,
-                usá el marcador de arriba.
-              </p>
-              <div class="actions">
-                <button onClick={() => run(api.openBrowser)}>Abrir Shadertoy</button>
-                <button onClick={() => run(api.browserDevtools)} title="Consola y red de la ventana de Shadertoy">
-                  Abrir inspector
-                </button>
-              </div>
-              <Show when={browserLog().length > 0}>
-                <details class="browser-log" open>
-                  <summary>Errores de la ventana de Shadertoy ({browserLog().length})</summary>
-                  <p class="muted">También quedan en ~/.local/share/shadertoy-wallpapers/browser.log.</p>
-                  <For each={browserLog()}>
-                    {(entry) => (
-                      <pre>
-                        [{entry.kind}] {entry.message}
-                        {entry.source ? `\n${entry.source}` : ""}
-                        {entry.page ? `\n${entry.page}` : ""}
-                      </pre>
-                    )}
-                  </For>
-                </details>
-              </Show>
-            </div>
             {broughtList()}
           </Show>
           <Show when={tab() === "paste"}>
