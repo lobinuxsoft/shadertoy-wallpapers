@@ -150,10 +150,10 @@ vec3 unpack(float f) { int i = int(f + 0.5); return vec3(i & 63, (i >> 6) & 63, 
 // ------------------------------------------------------------------ pantalla
 // El vaso mide 9 x 18 celdas y (0, 0) es su esquina de abajo a la izquierda.
 bool upright(vec2 screen) { return screen.x < screen.y * 1.12; }
-float cellPixels(vec2 screen) { return upright(screen) ? min(screen.x / 10.6, screen.y / 25.5) : min(screen.y / 20.6, screen.x / 23.5); }
+float cellPixels(vec2 screen) { return upright(screen) ? min(screen.x / 10.6, screen.y / 25.5) : min(screen.y / 21.2, screen.x / 23.5); }
 vec2 toWorld(vec2 pixel, vec2 screen)
 {
-    vec2 middle = upright(screen) ? vec2(4.5, 11.0) : vec2(4.5, 9.05);
+    vec2 middle = upright(screen) ? vec2(4.5, 10.7) : vec2(4.5, 8.9);
     return (pixel - 0.5 * screen) / cellPixels(screen) + middle;
 }
 // Dónde va el centro de la pieza que sigue.

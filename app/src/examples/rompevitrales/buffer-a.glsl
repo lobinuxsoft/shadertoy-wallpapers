@@ -75,7 +75,7 @@ Ball roll(Ball a, Game g, float paddle, float half1)
         // Nunca del todo horizontal, para que vuelva.
         if (abs(a.v.y) < 2.2) a.v.y = (a.v.y < 0.0 ? -1.0 : 1.0) * 2.2;
     }
-    if (a.p.y < -1.0) a.on = 0.0;
+    if (a.p.y < -2.0) a.on = 0.0;
     return a;
 }
 
@@ -284,7 +284,7 @@ vec4 gift(int i, Game g)
         // La misma cuenta que hace la partida para anotarlo, con el mismo lugar.
         bool taken = v.y < PADDLE_Y + 0.55 && v.y > PADDLE_Y - 0.6 && abs(v.x - g.x) < paddleHalf(g, wall) + 0.4;
         v.y -= 4.2 * g.dt; v.w += g.dt;
-        return v.y < -1.0 || taken ? vec4(0) : v;
+        return v.y < -2.3 || taken ? vec4(0) : v;
     }
     int id = breaking(0);
     if (id >= 0 && g.broken % GIFTS == i) {

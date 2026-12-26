@@ -4,12 +4,13 @@
 // Buffer A, en texels (x, y desde abajo):
 //   0..7, 0       la partida (ver Game)
 //   0..63, 1..4   las cosas que se mueven, dos texels cada una: lugar y velocidad; clase, edad, dato y suerte
-//   0..95, 8..39  qué cosas tocan cada baldosa de 1 x 1
+//   0..95, 8..43  qué cosas tocan cada baldosa de 1 x 1, desde DEEP por debajo del cero
 
 const int FOES = 40, MINE = 24, THEIRS = 16, BURSTS = 17;
 const int SHOTS = FOES, BOLTS = FOES + MINE, FLASHES = BOLTS + THEIRS, THINGS = FLASHES + BURSTS;
 const ivec2 TILES = ivec2(0, 8);
-const float MAGIC = 83.0, FLOOR_Y = 1.9;
+const float MAGIC = 84.0, FLOOR_Y = 1.9;
+const int DEEP = 3;
 const int PLAY = 0, OVER = 1, NEXT = 2, RESET = 3;
 // Qué anda haciendo una criatura (el dato de su segundo texel, parte entera).
 const int GONE = 0, COMING = 1, RESTING = 2, DIVING = 3, BACK = 4;
@@ -71,11 +72,14 @@ mat2 spin(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
 // ------------------------------------------------------------------ pantalla
 // El mar mide 20 de alto y de ancho lo que dé la pantalla; en una pantalla alta es más hondo.
-float unitPixels(vec2 screen) { return max(min(screen.y / 20.0, screen.x / 16.0), screen.y / 32.0); }
+// Abajo queda libre lo que suele ocupar el panel de Plasma, así no tapa el juego.
+float shelf(vec2 screen) { return 0.08 * screen.y; }
+float unitPixels(vec2 screen) { float tall = screen.y - shelf(screen); return max(min(tall / 20.0, screen.x / 16.0), tall / 32.0); }
 float halfWide(vec2 screen) { return clamp(0.5 * screen.x / unitPixels(screen), 4.0, 15.5); }
 // Hasta dónde se ve. Cada pasada lo pone antes que nada.
 float surface = 20.0;
-vec2 toWorld(vec2 pixel, vec2 screen) { return vec2((pixel.x - 0.5 * screen.x) / unitPixels(screen), pixel.y / unitPixels(screen)); }
+float surfaceOf(vec2 screen) { return (screen.y - shelf(screen)) / unitPixels(screen); }
+vec2 toWorld(vec2 pixel, vec2 screen) { return vec2((pixel.x - 0.5 * screen.x) / unitPixels(screen), (pixel.y - shelf(screen)) / unitPixels(screen)); }
 
 // ------------------------------------------------------------------ cardumen
 int kindOf(int i) { int row = i / 8; return row == 0 ? 3 : row < 3 ? 2 : 1; }

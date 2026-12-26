@@ -70,9 +70,11 @@ float noise(vec2 p)
 }
 
 // ------------------------------------------------------------------ pantalla
-float unitPixels(vec2 screen) { return min(screen.y / 18.0, screen.x / 11.0); }
+// Abajo queda libre lo que suele ocupar el panel de Plasma, así no tapa el juego.
+float shelf(vec2 screen) { return 0.08 * screen.y; }
+float unitPixels(vec2 screen) { return min((screen.y - shelf(screen)) / 18.0, screen.x / 11.0); }
 float halfWide(vec2 screen) { return min(0.5 * screen.x / unitPixels(screen), 16.0); }
-vec2 toWorld(vec2 pixel, vec2 screen) { return vec2((pixel.x - 0.5 * screen.x) / unitPixels(screen), pixel.y / unitPixels(screen)); }
+vec2 toWorld(vec2 pixel, vec2 screen) { return vec2((pixel.x - 0.5 * screen.x) / unitPixels(screen), (pixel.y - shelf(screen)) / unitPixels(screen)); }
 float paddleHalf(Game g, float wall) { return (g.wide > 0.0 ? 2.3 : 1.5) * min(1.0, 0.45 + wall / 20.0); }
 
 vec2 paneSize(float wall) { return vec2(2.0 * (wall - 0.7) / float(COLS), (HIGH - LOW) / float(ROWS)); }

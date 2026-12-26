@@ -231,7 +231,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
 {
     vec2 screen = iResolution.xy;
     Game g = loadGame(iChannel0);
-    surface = screen.y / unitPixels(screen);
+    surface = surfaceOf(screen);
     float wide = halfWide(screen), aa = 0.8 / unitPixels(screen);
     vec2 still = toWorld(fragCoord, screen);
     vec2 p = still + g.shake * vec2(sin(g.clock * 73.0), cos(g.clock * 61.0)) * 0.5;
@@ -251,10 +251,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
     seabed(c, p, g, aa);
 
     // Las cosas de esta baldosa. Primero las luces, después los cuerpos.
-    ivec2 t = ivec2(floor(p.x) + 16.0, floor(p.y));
+    ivec2 t = ivec2(floor(p.x) + 16.0, floor(p.y) + float(DEEP));
     vec3 lights = vec3(0);
     vec4 front = vec4(0);
-    if (t.x >= 0 && t.x < 32 && t.y >= 0 && t.y < 32) for (int k = 0; k < 12; k++) {
+    if (t.x >= 0 && t.x < 32 && t.y >= 0 && t.y < 36) for (int k = 0; k < 12; k++) {
         int i = int(T(TILES + ivec2(3 * t.x + k / 4, t.y))[k & 3]) - 1;
         if (i < 0) break;
         vec4 o = PLACE(i), s = SHAPE(i);

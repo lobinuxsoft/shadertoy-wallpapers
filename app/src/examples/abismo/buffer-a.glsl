@@ -196,7 +196,7 @@ void foe(int i, Game g, inout vec4 p, inout vec4 s)
         p.zw += (to - p.zw) * (1.0 - exp(-dt * 2.6));
         p.xy += p.zw * dt;
         p.x = clamp(p.x, -wide + 0.6, wide - 0.6);
-        if (p.y < -2.0) { p = vec4(slot.x, surface + 2.0, 0, -3); s.z = float(BACK); s.w = 0.0; }
+        if (p.y < -2.8) { p = vec4(slot.x, surface + 2.0, 0, -3); s.z = float(BACK); s.w = 0.0; }
     } else {
         p.xy += (slot - p.xy) * (1.0 - exp(-dt * 2.8));
         p.zw = (p.xy - was) / max(dt, 1e-3);
@@ -229,7 +229,7 @@ void bolt(int i, Game g, inout vec4 p, inout vec4 s)
     }
     if (s.x < 0.5) return;
     p.xy += p.zw * dt; s.y += dt;
-    if (p.y < -1.0 || (g.safe > 2.7 && g.lost < 0.1)) { s = vec4(0); p = vec4(0, -9, 0, 0); }
+    if (p.y < -2.2 || (g.safe > 2.7 && g.lost < 0.1)) { s = vec4(0); p = vec4(0, -9, 0, 0); }
 }
 
 void burst(int i, Game g, inout vec4 p, inout vec4 s)
@@ -247,9 +247,9 @@ void burst(int i, Game g, inout vec4 p, inout vec4 s)
 }
 
 // Hasta 12 cosas por baldosa.
-vec4 tile(ivec2 t)
+vec4 tile(ivec2 t, Game g)
 {
-    vec2 from = vec2(t.x / 3 - 16, t.y);
+    vec2 from = vec2(t.x / 3 - 16, t.y - DEEP);
     int skip = 4 * (t.x % 3), found = 0;
     vec4 o = vec4(0);
     for (int i = 0; i < THINGS; i++) {
@@ -257,7 +257,15 @@ vec4 tile(ivec2 t)
         if (s.x < 0.5) continue;
         vec4 p = PLACE(i);
         float reach = (i < FOES ? 2.1 : i < BOLTS ? 1.0 : i < FLASHES ? 0.95 : s.x > 8.5 ? 6.0 : 1.2 + 2.4 * (1.0 - exp(-4.0 * s.y)));
-        vec2 a = p.xy, b = p.xy + p.zw * dt, d = max(max(min(a, b) - from - 1.0, from - max(a, b)), 0.0);
+        vec2 a = p.xy, b = p.xy + p.zw * dt;
+        if (i < FOES && !g.paused) {
+            // Las que llegan o vuelven no van derecho, y las que bajan aceleran: hay que saber dónde van a estar.
+            int what = int(s.z);
+            if (what == COMING) b = coming(i, s.w + dt, g.clock + dt, wide);
+            else if (what != DIVING) b = mix(p.xy, slotOf(i, g.clock + dt, wide), what == BACK ? 1.0 - exp(-dt * 2.8) : 1.0);
+            else reach += 40.0 * dt * dt;
+        }
+        vec2 d = max(max(min(a, b) - from - 1.0, from - max(a, b)), 0.0);
         if (dot(d, d) > reach * reach) continue;
         if (found >= skip && found < skip + 4) o[found - skip] = float(i + 1);
         if (++found >= skip + 4) break;
@@ -269,17 +277,17 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
 {
     ivec2 t = ivec2(fragCoord);
     fragColor = vec4(0);
-    if (t.x >= 96 || t.y >= 40) return;
+    if (t.x >= 96 || t.y >= TILES.y + 36) return;
     dt = clamp(iTimeDelta, 0.0, 0.1);
     wide = halfWide(iResolution.xy);
-    surface = iResolution.y / unitPixels(iResolution.xy);
+    surface = surfaceOf(iResolution.xy);
     if (T(ivec2(0)).x != MAGIC || T(ivec2(4, 0)).xy != iResolution.xy) {
         if (t.y == 0 && t.x < 8) fragColor = saveGame(fresh(floor(mod(iDate.w * 7.0, 997.0)), true), t.x, iResolution.xy);
         return;
     }
     Game g = loadGame(iChannel0);
     if (t.y == 0) { if (t.x < 8) fragColor = saveGame(advance(g), t.x, iResolution.xy); return; }
-    if (t.y >= TILES.y) { fragColor = tile(t - TILES); return; }
+    if (t.y >= TILES.y) { fragColor = tile(t - TILES, g); return; }
     if (t.x >= 64 || t.y > 4) return;
     int i = t.x + 64 * ((t.y - 1) >> 1);
     if (i >= THINGS || g.phase == RESET) return;

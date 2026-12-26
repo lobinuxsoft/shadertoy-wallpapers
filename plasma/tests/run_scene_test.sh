@@ -50,18 +50,18 @@ python3 plasma/tests/check_glsl.py "$out/glsl.png"
 
 # Changing shader, as picking another one does, prints no warnings (a binding reading the old
 # shader's input after it is gone).
-switch=("$qml" plasma/tests/SwitchTest.qml -- "$out/inputs/scene.json" "$out/multipass/scene.json" "$out/volume/scene.json" "$out/glsl/scene.json")
+switch=("$qml" plasma/tests/SwitchTest.qml -- none "$out/inputs/scene.json" "$out/multipass/scene.json" "$out/volume/scene.json" "$out/glsl/scene.json")
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     switch=(xvfb-run -a -s "-screen 0 640x480x24" "${switch[@]}")
 fi
 log=$(QML_XHR_ALLOW_FILE_READ=1 "${switch[@]}" 2>&1 || true)
-warnings=$(grep -E "TypeError|ReferenceError|Cannot read property|Unable to assign" <<<"$log" || true)
-if ! grep -q "SWITCHED 4" <<<"$log" || [ -n "$warnings" ]; then
+warnings=$(grep -E "TypeError|ReferenceError|Cannot read property|Unable to assign|matching property|Failed to" <<<"$log" || true)
+if ! grep -q "SWITCHED 5" <<<"$log" || [ -n "$warnings" ]; then
     echo "changing shader went wrong:"
     echo "${warnings:-$log}" | head -20
     exit 1
 fi
-echo "ok: changing shader four times prints no warnings"
+echo "ok: going from no shader to one and changing it four times prints no warnings"
 
 # On an OpenGL older than the scene needs (here 3.3 for a pass that calls packHalf2x16), the
 # scene draws nothing and says why, instead of the driver rejecting the shader on every frame.

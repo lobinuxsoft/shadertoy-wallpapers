@@ -116,5 +116,28 @@ for (const fps of [15, 30, 60]) {
   bench.tap(SPACE, dt);
   check(`${at}: space starts again`, until(dt, 2, (g) => g.phase === PLAY && g.lives === 3) && !game().demo && game().points === 0, game());
 }
+// Every creature is on the list of each tile it touches, however long the frame: the image draws a tile only with
+// what is on its list, so one that is missing shows cut in a straight line.
+for (const fps of [10, 15, 30]) {
+  await bench.load(program);
+  let cut = 0;
+  for (let f = 0; f < fps * 12; f++) {
+    // Uneven frames, as a busy computer gives.
+    bench.step((f % 3 === 0 ? 1.4 : 0.8) / fps);
+    const things = bench.texels("A", 0, 1, FOES, 2), tiles = bench.texels("A", 0, 8, 96, 36);
+    for (let i = 0; i < FOES; i++) {
+      const [x, y] = things.slice(i * 4), state = things[(FOES + i) * 4 + 2];
+      if (state < 1 || y > 21) continue; // gone, or waiting above the screen
+      for (const [dx, dy] of [[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]]) {
+        const tx = Math.floor(x + dx) + 16, ty = Math.floor(y + dy) + 3;
+        if (tx < 0 || tx > 31 || ty < 0 || ty > 35) continue;
+        const list = Array.from(tiles.slice((ty * 96 + tx * 3) * 4, (ty * 96 + tx * 3 + 3) * 4));
+        if (!list.includes(i + 1) && list.some((v) => v === 0)) cut++;
+      }
+    }
+  }
+  check(`${fps} FPS: no creature is cut at the edge of a tile`, cut === 0, cut);
+}
+
 if (failures.length) throw new Error(failures.join("\n"));
 bench.log("ok: Abismo's rules hold at 15, 30 and 60 FPS");

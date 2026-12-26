@@ -75,8 +75,9 @@ ivec2 way(int d) { return d == 0 ? ivec2(1, 0) : d == 1 ? ivec2(0, 1) : d == 2 ?
 // ------------------------------------------------------------------ pantalla
 // El claro mide 24 x 14 celdas, o 14 x 24 si la pantalla es alta.
 ivec2 field(vec2 screen) { return screen.x > screen.y ? ivec2(24, 14) : ivec2(14, 24); }
-float cellPixels(vec2 screen) { vec2 f = vec2(field(screen)); return min(screen.x / (f.x + 1.8), screen.y / (f.y + 2.6)); }
-vec2 toWorld(vec2 pixel, vec2 screen) { return (pixel - 0.5 * screen) / cellPixels(screen) + 0.5 * vec2(field(screen)) + vec2(0, 0.45); }
+// Abajo queda libre lo que suele ocupar el panel de Plasma, así no tapa el juego.
+float cellPixels(vec2 screen) { vec2 f = vec2(field(screen)); return min(screen.x / (f.x + 1.8), screen.y / (f.y + 3.1)); }
+vec2 toWorld(vec2 pixel, vec2 screen) { return (pixel - 0.5 * screen) / cellPixels(screen) + 0.5 * vec2(field(screen)) + vec2(0, 0.15); }
 
 // Un punto del camino dentro de su celda: u de 0 (entrada) a 1 (salida). Dobla en un cuarto de círculo.
 vec2 pathAt(ivec2 c, int in1, int out1, float u)
