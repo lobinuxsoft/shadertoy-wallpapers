@@ -1,4 +1,4 @@
-// VITRAL, una bolita que rompe ventanas de colores. Buffer A lleva la partida; Image pinta el
+// ROMPEVITRALES, una bolita que rompe ventanas de colores. Buffer A lleva la partida; Image pinta el
 // vidrio y la luz que lo atraviesa.
 //
 // Buffer A, en texels (x, y desde abajo):

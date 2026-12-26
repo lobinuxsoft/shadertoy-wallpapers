@@ -1,4 +1,4 @@
-// The rules of Vitral, played with keys in the app's preview (see bench.ts).
+// The rules of Rompevitrales, played with keys in the app's preview (see bench.ts).
 const LEFT = 37, UP = 38, RIGHT = 39, SPACE = 32, P = 80;
 const SERVE = 0, PLAY = 1, OVER = 2, CLEAR = 3;
 const COLS = 16, ROWS = 9;
@@ -123,4 +123,4 @@ for (const fps of [15, 30, 60]) {
   check(`${at}: space starts again`, until(dt, 1, (s) => s.phase === SERVE && s.lives === 3) && game().points === 0 && !game().demo, game());
 }
 if (failures.length) throw new Error(failures.join("\n"));
-bench.log("ok: Vitral's rules hold at 15, 30 and 60 FPS");
+bench.log("ok: Rompevitrales' rules hold at 15, 30 and 60 FPS");
