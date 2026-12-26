@@ -1,0 +1,9 @@
+{
+  "id": "local-b4d20f6a915c",
+  "name": "Abismo",
+  "author": "Ñandutí",
+  "description": "Un submarino contra oleadas de criaturas luminosas que bajan en picada desde la formación.",
+  "group": "Juegos",
+  "order": 2,
+  "channels": { "buffer-a": ["A", "keyboard"], "image": ["A"] }
+}
