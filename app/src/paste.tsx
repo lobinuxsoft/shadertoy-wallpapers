@@ -67,7 +67,7 @@ async function pictures(files: FileList | null): Promise<string[]> {
   return Promise.all(list.map(async (file) => api.addPicture(await file.arrayBuffer())));
 }
 
-export default function PasteForm(props: { onImported: (shader: Shader) => void; onError: (message: string) => void }) {
+export default function PasteForm(props: { onImported: (shader: Shader) => void; onMissing: (message: string) => void; onError: (message: string) => void }) {
   const [name, setName] = createSignal("");
   const [author, setAuthor] = createSignal("");
   const [link, setLink] = createSignal("");
@@ -127,8 +127,8 @@ export default function PasteForm(props: { onImported: (shader: Shader) => void;
 
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
-    if (!author().trim()) return props.onError("Poné el autor: el fondo siempre lo muestra.");
-    if (missingPictures()) return props.onError("Hay un canal de textura o cubemap sin imagen elegida.");
+    if (!author().trim()) return props.onMissing("Poné el autor: el fondo siempre lo muestra.");
+    if (missingPictures()) return props.onMissing("Hay un canal de textura o cubemap sin imagen elegida.");
     try {
       const [shader] = await api.importJson(JSON.stringify(build()));
       props.onImported(shader);

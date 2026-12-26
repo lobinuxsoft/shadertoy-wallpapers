@@ -62,6 +62,23 @@ export const retryWithoutDmabuf = () => invoke<boolean>("retry_without_dmabuf");
 export const importJson = (text: string) => invoke<Shader[]>("import_json", { text });
 /** Opens Shadertoy in the user's default browser. */
 export const openBrowser = () => invoke<void>("open_browser");
+/** The shader a problem is about: only its id goes out, as a link, never its code. */
+export interface ShaderRef {
+  id: string;
+  /** What it uses ("3 pasadas · texturas"), or empty. */
+  summary: string;
+}
+/** What a GitHub issue starts with, without personal data. */
+export interface Report {
+  error: string;
+  shader: string;
+  system: string;
+  /** The error is too long for the address: GitHub gets its start. */
+  cut: boolean;
+}
+export const prepareReport = (error: string, shader: ShaderRef | null) => invoke<Report>("prepare_report", { error, shader });
+/** Opens the repo's issue form in the user's default browser, filled in with `report`. */
+export const openReport = (form: "error" | "idea", report: Report) => invoke<void>("open_report", { form, report });
 /** Stores a PNG or JPEG the user chose and returns its media path (`/local/…`). */
 export const addPicture = (bytes: ArrayBuffer) => invoke<string>("add_picture", new Uint8Array(bytes));
 /** Six pictures already added, in +X, -X, +Y, -Y, +Z, -Z order; returns face 0's path. */

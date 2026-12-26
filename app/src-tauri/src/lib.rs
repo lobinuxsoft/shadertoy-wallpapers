@@ -13,6 +13,7 @@ mod paths;
 mod plasma;
 mod plugin;
 mod qsb;
+mod report;
 mod shadertoy;
 mod window;
 
@@ -61,7 +62,19 @@ async fn import_json(text: String) -> Result<Vec<shadertoy::Shader>> {
 /// Opens Shadertoy in the user's default browser.
 #[tauri::command]
 async fn open_browser() -> Result<()> {
-    browser::open().await
+    browser::open(shadertoy::SITE, "shadertoy.com").await
+}
+
+/// What a new GitHub issue would start with, for the user to see before anything opens.
+#[tauri::command]
+async fn prepare_report(error: String, shader: Option<report::About>) -> report::Report {
+    report::prepare(&error, shader.as_ref()).await
+}
+
+/// Opens the repo's issue form in the user's default browser, filled in with `report`.
+#[tauri::command]
+async fn open_report(form: report::Form, report: report::Report) -> Result<()> {
+    report::open(form, &report).await
 }
 
 /// A picture the user chose for a channel; the request body is the file itself.
@@ -182,6 +195,8 @@ fn setup<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             save_shader,
             import_json,
             open_browser,
+            prepare_report,
+            open_report,
             add_picture,
             add_cubemap,
             media,

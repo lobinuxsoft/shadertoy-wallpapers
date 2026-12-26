@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problemas comunes
+    url: https://github.com/lobinuxsoft/nanduti#problemas-comunes
+    about: Antes de reportar, fijate si lo que te pasa ya tiene solución acá.

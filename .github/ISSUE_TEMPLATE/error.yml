@@ -1,0 +1,38 @@
+# The app opens this form with `error`, `shader` and `sistema` filled in (app/src-tauri/src/report.rs):
+# keep the file name and those ids.
+name: Reportar un problema
+description: Algo no anda, se ve mal o da un error.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta issue es pública: no pongas claves ni datos personales, tampoco en las capturas.
+        Si el shader es de otra persona, alcanza con su enlace, no hace falta pegar el código.
+  - type: textarea
+    id: pasos
+    attributes:
+      label: ¿Qué pasó?
+      description: Contá qué estabas haciendo, qué esperabas y qué viste. Una captura ayuda.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error
+      description: El texto que muestra la app, si muestra uno.
+      render: text
+  - type: input
+    id: shader
+    attributes:
+      label: Shader
+      description: El enlace de Shadertoy, si pasa con un shader en particular.
+      placeholder: https://www.shadertoy.com/view/…
+  - type: textarea
+    id: sistema
+    attributes:
+      label: Sistema
+      description: Lo completa la app. Si abriste el formulario a mano, poné la versión de Ñandutí, tu distro, la versión de Plasma y tu placa de video.
+      render: text
+    validations:
+      required: true

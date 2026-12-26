@@ -1,9 +1,10 @@
 import { createEffect, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import * as api from "./api";
 import { About } from "./about";
-import { checkForUpdate, Updates } from "./updates";
-import { loadScreens, wallpaperChoice, WallpaperOptions } from "./wallpaper";
-import type { CachedShader, Input, Shader } from "./api";
+import { ReportDialog, reportProblem } from "./report";
+import { checkForUpdate, updateError, Updates } from "./updates";
+import { loadScreens, screensError, wallpaperChoice, WallpaperOptions } from "./wallpaper";
+import type { CachedShader, Input, Shader, ShaderRef } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
 import PasteForm from "./paste";
 import { Preview } from "./preview";
@@ -37,7 +38,11 @@ export default function App() {
   const [from, setFrom] = createSignal(0);
   const [selected, setSelected] = createSignal<Shader | null>(null);
   const [busy, setBusy] = createSignal(false);
-  const [status, setStatus] = createSignal("");
+  /** The line at the bottom. A failure keeps the shader it is about, for the report. */
+  const [status, show] = createSignal<{ text: string; failed?: boolean; shader?: ShaderRef | null }>({ text: "" });
+  const setStatus = (text: string) => show({ text });
+  const fail = (text: string, shader = selectedRef()) => show({ text, failed: true, shader });
+  const [keyError, setKeyError] = createSignal("");
   /** Shown over the preview whenever it has nothing to draw, so it never sits there black. */
   const [previewNote, setPreviewNote] = createSignal("Elegí un shader para verlo acá.");
 
@@ -71,7 +76,7 @@ export default function App() {
             `${sync === "installed" ? "Instalé" : "Actualicé"} el fondo de Plasma. Plasma lo toma después de reiniciarse: cerrá sesión o corré plasmashell --replace.`,
           );
       },
-      (e) => setStatus(`No pude instalar el fondo de Plasma: ${e}`),
+      (e) => fail(`No pude instalar el fondo de Plasma: ${e}`),
     );
     try {
       preview = new Preview(canvas);
@@ -93,7 +98,7 @@ export default function App() {
       }
       previewError = [reason, report?.facts.join(", "), report?.hint].filter((p) => p).join(". ");
       // The wallpaper itself draws with Qt, not WebKit, so it does not depend on this.
-      setStatus(`Sin vista previa: ${previewError}. El fondo de Plasma no usa WebGL: se puede guardar y usar igual.`);
+      fail(`Sin vista previa: ${previewError}. El fondo de Plasma no usa WebGL: se puede guardar y usar igual.`);
       setPreviewNote(`Sin vista previa: ${reason}`);
     }
   });
@@ -117,15 +122,15 @@ export default function App() {
       dropThumb(entry.id);
       await refreshCache();
       setStatus(`«${entry.name}» quedó borrado.`);
-    });
+    }, entry);
 
-  const run = async (task: () => Promise<void>) => {
+  const run = async (task: () => Promise<void>, about?: CachedShader) => {
     setBusy(true);
     setStatus("");
     try {
       await task();
     } catch (e) {
-      setStatus(String(e));
+      fail(String(e), about && { id: about.id, summary: "" });
     } finally {
       setBusy(false);
     }
@@ -142,7 +147,7 @@ export default function App() {
     run(async () => {
       if (selected()?.id === entry.id) return;
       await select(await api.cachedShader(entry.id));
-    });
+    }, entry);
 
   /** The selected shader is already saved: its page offers using it, not saving it again. */
   const savedEntry = () => cached()?.find((e) => e.id === selected()?.id);
@@ -154,6 +159,19 @@ export default function App() {
       setResults(page);
       if (page.length === 0) setStatus("No hay más resultados.");
     });
+
+  const selectedRef = (): ShaderRef | null => {
+    const shader = selected();
+    return shader && { id: shader.id, summary: passSummary(shader) };
+  };
+
+  /** Starts a report with every error on screen and the shader it is about. */
+  const report = () => {
+    const { text, failed, shader } = status();
+    const errors = [failed ? text : "", updateError(), screensError(), keyError()].filter((e) => e);
+    if (previewError && !text.includes(previewError)) errors.push(`Sin vista previa: ${previewError}`);
+    reportProblem({ error: errors.join("\n"), shader: failed && shader ? shader : selectedRef() });
+  };
 
   /** The picture of the shader in the preview, kept until it is saved. */
   let picture: { id: string; data: string } | null = null;
@@ -168,7 +186,7 @@ export default function App() {
     setSelected(shader);
     setStatus(shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.` : "");
     if (!preview) {
-      setStatus(
+      fail(
         `${shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}. ` : ""}Sin vista previa: ${previewError}.`,
       );
       return;
@@ -185,12 +203,12 @@ export default function App() {
     if (log) {
       preview?.clear();
       setPreviewNote(`Sin vista previa: ${shader.unsupported ?? log}`);
-      if (!shader.unsupported) setStatus(`La vista previa no compila: ${log}`);
+      if (!shader.unsupported) fail(`La vista previa no compila: ${log}`);
     } else {
       setPreviewNote("");
       void takePicture(shader.id);
       if (preview.missing.length > 0 && !shader.unsupported)
-        setStatus(`La vista previa dibuja sin ${preview.missing.join(", ")}: ese canal queda en negro. Podés elegir una imagen propia abajo.`);
+        fail(`La vista previa dibuja sin ${preview.missing.join(", ")}: ese canal queda en negro. Podés elegir una imagen propia abajo.`);
     }
   };
 
@@ -205,7 +223,7 @@ export default function App() {
       else setStatus(`«${entry.name}» quedó guardado.`);
     });
 
-  const applyCached = (entry: CachedShader) => run(() => applyEntry(entry));
+  const applyCached = (entry: CachedShader) => run(() => applyEntry(entry), entry);
 
   const copyBookmarklet = () =>
     run(async () => {
@@ -306,7 +324,7 @@ export default function App() {
           <button aria-pressed={tab() !== "cache"} onClick={() => go(way())}>Traer un shader</button>
         </nav>
         <Updates />
-        <About />
+        <About onReport={report} />
       </header>
 
       <Show when={qsbOk() === false}>
@@ -352,7 +370,7 @@ export default function App() {
             {broughtList()}
           </Show>
           <Show when={tab() === "paste"}>
-            <PasteForm onImported={bring} onError={setStatus} />
+            <PasteForm onImported={bring} onMissing={setStatus} onError={fail} />
           </Show>
           <Show when={tab() === "file"}>
             <div class="intro">
@@ -366,7 +384,7 @@ export default function App() {
           </Show>
           <Show when={tab() === "search"}>
             <Show when={hasKey() === false}>
-              <ApiKeyForm onSaved={recheckKey} />
+              <ApiKeyForm onSaved={recheckKey} error={keyError()} onError={setKeyError} />
             </Show>
             <Show when={hasKey()}>
               <form class="search" onSubmit={(e) => { e.preventDefault(); search(0); }}>
@@ -523,7 +541,11 @@ export default function App() {
         </section>
       </main>
 
-      <footer classList={{ busy: busy() }}>{busy() ? "Trabajando…" : status()}</footer>
+      <footer classList={{ busy: busy() }}>
+        <p>{busy() ? "Trabajando…" : status().text}</p>
+        <button classList={{ failed: !busy() && status().failed }} onClick={report}>Reportar un problema</button>
+      </footer>
+      <ReportDialog />
     </div>
   );
 }
@@ -543,9 +565,9 @@ function passSummary(shader: Shader) {
   return parts.join(" · ");
 }
 
-function ApiKeyForm(props: { onSaved: () => void }) {
+function ApiKeyForm(props: { onSaved: () => void; error: string; onError: (message: string) => void }) {
   const [key, setKey] = createSignal("");
-  const [error, setError] = createSignal("");
+  onCleanup(() => props.onError(""));
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     try {
@@ -553,7 +575,7 @@ function ApiKeyForm(props: { onSaved: () => void }) {
       setKey("");
       props.onSaved();
     } catch (err) {
-      setError(String(err));
+      props.onError(String(err));
     }
   };
   return (
@@ -564,8 +586,8 @@ function ApiKeyForm(props: { onSaved: () => void }) {
       </p>
       <input type="password" autocomplete="off" aria-label="API key" value={key()} onInput={(e) => setKey(e.currentTarget.value)} />
       <button type="submit" class="primary">Guardar</button>
-      <Show when={error()}>
-        <p class="warning">{error()}</p>
+      <Show when={props.error}>
+        <p class="warning">{props.error}</p>
       </Show>
     </form>
   );

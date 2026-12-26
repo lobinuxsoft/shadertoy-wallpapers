@@ -3,7 +3,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { createSignal, onMount, Show } from "solid-js";
 
-export function About() {
+export function About(props: { onReport: () => void }) {
   const [open, setOpen] = createSignal(false);
   const [version, setVersion] = createSignal("");
   onMount(async () => {
@@ -36,7 +36,17 @@ export function About() {
               Figtree, bajo la SIL Open Font License 1.1.
             </p>
             <p class="muted">github.com/lobinuxsoft/nanduti</p>
-            <button class="primary" onClick={() => setOpen(false)}>Cerrar</button>
+            <div class="actions">
+              <button class="primary" onClick={() => setOpen(false)}>Cerrar</button>
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  props.onReport();
+                }}
+              >
+                Reportar un problema
+              </button>
+            </div>
           </section>
         </div>
       </Show>
