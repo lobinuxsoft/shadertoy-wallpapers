@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/lobinuxsoft/shadertoy-wallpapers/compare/v0.2.1...v0.2.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **plasma:** la etiqueta del autor ya no queda tapada por el panel ([75e4668](https://github.com/lobinuxsoft/shadertoy-wallpapers/commit/75e466868cdcad27dd0e4ba32942e6f043dbdb1b))
+
 ## [0.2.1](https://github.com/lobinuxsoft/shadertoy-wallpapers/compare/v0.2.0...v0.2.1) (2026-12-25)
 
 
