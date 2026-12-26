@@ -161,8 +161,6 @@ Game advance(Game g)
 {
     float dt = clamp(iTimeDelta, 0.0, 0.1);
     int last = g.phase;
-    g.event = 0;
-    g.dt = dt;
 
     // Cualquier tecla del juego toma el control. Si la partida era de muestra, empieza una nueva.
     bool any = false;
@@ -174,9 +172,13 @@ Game advance(Game g)
     if (hit && g.demo) { Game n = freshGame(g.seed + 3.7 + g.clock, false); n.phase = RESET; return n; }
     if (hit && g.pilot) { g.pilot = false; return g; }
     if (pressed(KEY_R) && !g.demo) { Game n = freshGame(g.seed + 5.1 + g.clock, false); n.phase = RESET; return n; }
+    // La pausa empieza en el cuadro que sigue: este ya lo está jugando todo el resto.
+    bool frozen = g.paused;
     if (pressed(KEY_P) && !g.demo) g.paused = !g.paused;
     else if (hit) g.paused = false;
-    if (g.paused) { g.dt = 0.0; g.idle = 0.0; return g; }
+    if (frozen) { g.idle = 0.0; return g; }
+    g.event = 0;
+    g.dt = dt;
     if (!g.pilot && g.idle > 25.0 && g.phase != FINISH) { g.pilot = true; g.planned = false; g.think = 0.0; }
 
     g.clock += dt;
@@ -642,6 +644,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
     if (g.phase == RESET && t.y > 0 && !inside(t, LIGHT, ivec2(32))) return;
 
     if (t.y == 0 && t.x < 14) fragColor = saveGame(advance(g), t.x, iResolution.xy);
+    else if (g.paused) fragColor = T(t);
     else if (inside(t, CELLS, ivec2(COLS, STORE))) fragColor = cell(t - CELLS, g);
     else if (inside(t, NODES, ivec2(2 * COLS, 2 * STORE))) fragColor = node(t - NODES, g);
     else if (inside(t, BODY, ivec2(16, 1))) fragColor = bodyNode(t.x - BODY.x, g);

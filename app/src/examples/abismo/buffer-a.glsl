@@ -96,12 +96,14 @@ Game advance(Game g)
     bool hit = pressed(LEFT) || pressed(RIGHT) || pressed(UP) || pressed(DOWN) || pressed(SPACE) || pressed(KEY_A) || pressed(KEY_D) || pressed(KEY_R);
     bool any = held(LEFT) || held(RIGHT) || held(SPACE) || held(KEY_A) || held(KEY_D);
     g.idle = any || hit ? 0.0 : g.idle + dt;
+    if ((hit && g.demo) || pressed(KEY_R)) { Game n = fresh(g.seed + g.clock + 1.7, false); n.phase = RESET; return n; }
+    // La pausa empieza en el cuadro que sigue: este ya lo está jugando todo el resto.
+    bool frozen = g.paused;
+    if (pressed(KEY_P) && !g.demo) g.paused = !g.paused;
+    else if (hit) { g.pilot = false; g.paused = false; }
+    if (frozen) { g.idle = 0.0; return g; }
     g.dt = dt;
     g.diver = -1; g.shooter = -1; g.shot = false;
-    if ((hit && g.demo) || pressed(KEY_R)) { Game n = fresh(g.seed + g.clock + 1.7, false); n.phase = RESET; return n; }
-    if (hit) { g.pilot = false; g.paused = false; }
-    if (pressed(KEY_P) && !g.demo) g.paused = !g.paused;
-    if (g.paused) { g.idle = 0.0; g.dt = 0.0; return g; }
     if (!g.pilot && g.idle > 25.0) g.pilot = true;
 
     // Con el reloj en 77 el cardumen entero vuelve a entrar; dura un cuadro.

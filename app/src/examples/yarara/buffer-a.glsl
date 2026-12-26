@@ -92,8 +92,8 @@ Game advance(Game g)
     g.idle = hit ? 0.0 : g.idle + dt;
     g.dt = dt;
     if ((hit && g.demo) || pressed(KEY_R)) return fresh(g.seed + g.clock + 1.7, false);
-    if (hit) { g.pilot = false; g.paused = false; }
     if (pressed(KEY_P) && !g.demo) g.paused = !g.paused;
+    else if (hit) { g.pilot = false; g.paused = false; }
     if (g.paused) { g.idle = 0.0; g.dt = 0.0; return g; }
     if (!g.pilot && g.idle > 25.0) g.pilot = true;
     if (g.phase == RESET) { g.phase = PLAY; return g; }

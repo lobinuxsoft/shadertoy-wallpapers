@@ -68,6 +68,8 @@ for (const fps of [15, 30, 60]) {
   steps(dt, 4);
   check(`${at}: a firefly gives ten points`, game().points === 10 && game().eaten === 1, game());
   steps(dt, 3);
+  // The cell under the head is written one frame later.
+  bench.step(dt);
   check(`${at}: and two cells`, game().length === 6 && cells() === 6, [game(), cells()]);
   g = game();
   check(`${at}: the next one is not on the body`, !(g.food[1] === g.y && g.food[0] <= g.x && g.food[0] > g.x - 6), g);
