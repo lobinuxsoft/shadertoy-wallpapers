@@ -56,9 +56,9 @@ cada vez que se abre, si falta o si es de otra versión.
 
 1. **Traé un shader.** La forma más simple es el marcador del navegador: en la pestaña
    *Shadertoy*, arrastrá el enlace *Shadertoy → fondo* a la barra de marcadores de tu navegador.
-   Abrí un shader en shadertoy.com, tocá el marcador y se baja un archivo
-   `<id>.shadertoy-wallpapers.json`. En la app, *Elegir archivo* y elegilo. Los otros caminos
-   están en [Cómo traer un shader](#cómo-traer-un-shader).
+   Con *Abrir Shadertoy* se abre el sitio en tu navegador predeterminado: entrá a un shader, tocá
+   el marcador y se baja un archivo `<id>.shadertoy-wallpapers.json`. En la app, *Elegir archivo* y
+   elegilo. Los otros caminos están en [Cómo traer un shader](#cómo-traer-un-shader).
 2. **Miralo en la vista previa.** El shader aparece a la derecha, con su nombre y su autor. Si
    Shadertoy no dejó bajar alguna imagen del shader, elegí una tuya para ese canal (PNG o JPEG;
    para un cubemap, las seis caras juntas, nombradas en orden +X, -X, +Y, -Y, +Z, -Z).
@@ -104,7 +104,7 @@ sistema. *Acerca de* muestra la versión que tenés.
   *Guardar de nuevo*.
 - **La vista previa dice que no hay WebGL2:** ver [más abajo](#si-la-vista-previa-dice-que-no-hay-webgl2).
   El fondo de Plasma no usa WebGL, así que el shader se puede guardar y usar igual.
-- **AppImage:** corre igual que instalada. Los programas del sistema que la app usa (`qsb`) arrancan
+- **AppImage:** corre igual que instalada. Los programas del sistema que la app usa (`qsb`, tu navegador) arrancan
   sin las librerías propias de la AppImage, que podrían ser más viejas que las del sistema.
 - **El ícono de la ventana sale genérico:** KDE busca el ícono en el archivo `.desktop` con el
   nombre de la app (`shadertoy-wallpapers.desktop`). Los paquetes lo instalan; corriendo la app
@@ -113,20 +113,13 @@ sistema. *Acerca de* muestra la versión que tenés.
 
 ## Cómo traer un shader
 
-No hace falta API key. Hay cinco caminos:
+No hace falta API key. Hay cuatro caminos:
 
 - **Marcador en tu navegador** (pestaña *Shadertoy*, recomendado): arrastrás el enlace
   *Shadertoy → fondo* a la barra de marcadores. En la página de un shader en shadertoy.com lo
   tocás y baja `<id>.shadertoy-wallpapers.json` con el shader que la página ya cargó y sus
   imágenes, volúmenes y videos; lo cargás en la app. Corre en tu navegador de siempre, así que Shadertoy funciona
   como siempre. El código está en `app/src/bookmarklet.ts`.
-- **Shadertoy dentro de la app** (pestaña *Shadertoy* → *Abrir Shadertoy*): una ventana con
-  shadertoy.com donde navegás como siempre. En la página de un shader aparece el botón **Usar como
-  fondo**: toma el shader que la página ya cargó (pasadas, código, canales, nombre y autor) y lo
-  manda a la app, que lo muestra en la vista previa para que lo guardes. Si Shadertoy pide
-  verificar que sos una persona, lo resolvés en esa ventana. La app no hace pedidos por su cuenta
-  a esas páginas: las imágenes las toma de lo que el navegador ya bajó, y si falta alguna la baja
-  al guardar o te deja elegir una propia.
 - **Pegar código**: copiás cada pestaña del editor (Common, Buffer A–D, Image) y elegís qué lee
   cada canal (un buffer, una imagen o un cubemap de tu disco).
 - **Archivo**: el JSON del botón *Export* de tu perfil de Shadertoy (trae tus shaders).
@@ -135,16 +128,12 @@ No hace falta API key. Hay cinco caminos:
 
 En cualquier shader con texturas podés cambiar la imagen de un canal por una tuya (PNG o JPEG).
 
-La lectura de la página de Shadertoy está aislada en `app/src-tauri/src/browser/inject.js`
-(sección *READER*): si Shadertoy cambia su sitio y el botón deja de encontrar el shader, es lo
-único que hay que ajustar. Ese script no toca objetos del navegador ni hace pedidos propios, y
-fuera de la página de un shader (ingreso, verificación de Cloudflare) sólo informa errores. La
-ventana sólo puede llamar a dos comandos de la app, `browser_import` y `browser_log`, y sólo desde
-shadertoy.com (`capabilities/shadertoy-browser.json`).
+*Abrir Shadertoy*, en la pestaña *Shadertoy*, abre el sitio en tu navegador predeterminado, donde tenés el
+marcador y tu cuenta. La app no tiene una ventana propia con Shadertoy: el sitio rechaza los
+navegadores embebidos.
 
-Si algo falla en esa ventana, los errores de la página aparecen en la pestaña *Shadertoy* de la
-app, en la terminal y en `~/.local/share/shadertoy-wallpapers/browser.log`. El botón *Abrir
-inspector* (o clic derecho → *Inspeccionar elemento*) abre la consola de esa ventana.
+Si Shadertoy cambia su sitio y el marcador deja de encontrar el shader, lo único que hay que
+ajustar es `app/src/bookmarklet.ts`.
 
 ## Requisitos
 
@@ -280,7 +269,7 @@ cd app && npm run tauri build
 cd app/src-tauri && cargo test            # conversión y qsb (si está instalado)
 plasma/tests/run_scene_test.sh            # escena del plugin con Qt, fuera de Plasma
 app/tests/preview/run.sh                  # vista previa WebGL en WebKitGTK
-app/tests/browser/run.sh                  # botón de la ventana y marcador, contra un Shadertoy falso
+app/tests/browser/run.sh                  # marcador, contra un Shadertoy falso
 ```
 
 ```bash
@@ -301,8 +290,8 @@ porque funciones de GLSL ES como `packHalf2x16` recién existen en 4.20; en una 
 plugin no dibuja un shader que las use y dice por qué. Las pruebas lo verifican con
 `app/src-tauri/tests/fixtures/glsl.json`.
 
-`cargo test` también prueba los permisos: que la ventana de Shadertoy sólo pueda llamar a
-`browser_import`, y sólo desde shadertoy.com.
+`cargo test` también prueba los permisos: que sólo la ventana principal pueda llamar a los comandos
+de la app, y ninguna página de la web.
 
 La escena del plugin y la vista previa dibujan los shaders de prueba
 `app/src-tauri/tests/fixtures/multipass.json` (dos buffers con realimentación, Common, una textura y

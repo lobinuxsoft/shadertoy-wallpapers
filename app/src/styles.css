@@ -68,7 +68,6 @@ footer { padding: 0.4rem 1rem; border-top: 1px solid #262830; min-height: 1.4rem
 .pictures { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
 .pictures p { margin: 0; }
 .picture { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; }
-.browser-log pre { white-space: pre-wrap; word-break: break-word; font-size: 0.75rem; background: #1d1f25; padding: 0.4rem; border-radius: 6px; margin: 0.3rem 0; color: #ffb74d; }
 .intro h3 { margin: 0.4rem 0 0; font-size: 1rem; }
 .bookmarklet { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 6px; background: #3d5afe; color: #fff; text-decoration: none; cursor: grab; }
 

@@ -1,6 +1,6 @@
 //! Run as an AppImage, the app starts with the AppImage's own libraries and GTK files in its
 //! environment: `LD_LIBRARY_PATH`, `XDG_DATA_DIRS`, `GTK_PATH` and others point inside the mounted
-//! image. A system program the app runs, such as `qsb`, must not inherit them: it would load the
+//! image. A system program the app runs, such as `qsb` or the browser, must not inherit them: it would load the
 //! AppImage's older copies of glib, ICU or zstd instead of its own and can fail to start.
 
 use std::ffi::OsString;
@@ -21,12 +21,13 @@ pub fn self_path() -> std::io::Result<PathBuf> {
 }
 
 /// The environment changes that give a system program the system's own: each variable that
-/// points inside `appdir` loses those entries, and goes when none is left.
+/// points inside `appdir` loses those entries, and goes when none is left. `GTK_THEME` goes too:
+/// the AppImage's start script always sets it, and a GTK browser would drop the user's theme.
 fn host_env(vars: impl Iterator<Item = (OsString, OsString)>, appdir: &Path) -> Vec<(OsString, Option<OsString>)> {
     let inside = |entry: &str| !entry.is_empty() && Path::new(entry).starts_with(appdir);
     let mut changes = Vec::new();
     for (name, value) in vars {
-        if name == "APPDIR" {
+        if name == "APPDIR" || name == "GTK_THEME" {
             changes.push((name, None));
             continue;
         }
@@ -73,6 +74,7 @@ mod tests {
             ("XDG_DATA_DIRS", "/tmp/.mount_abc/usr/share:/usr/local/share:/usr/share"),
             ("GTK_PATH", "/tmp/.mount_abc//usr/lib/gtk-3.0"),
             ("APPDIR", "/tmp/.mount_abc"),
+            ("GTK_THEME", "Adwaita:light"),
             ("HOME", "/home/me"),
             ("PATH", "/usr/bin:/bin"),
         ]
@@ -83,6 +85,7 @@ mod tests {
         assert_eq!(get("XDG_DATA_DIRS"), Some(Some("/usr/local/share:/usr/share".into())));
         assert_eq!(get("GTK_PATH"), Some(None));
         assert_eq!(get("APPDIR"), Some(None));
+        assert_eq!(get("GTK_THEME"), Some(None));
         assert_eq!(get("HOME"), None);
         assert_eq!(get("PATH"), None);
     }

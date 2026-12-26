@@ -241,7 +241,7 @@ pub fn parse_json(text: &str) -> Result<Vec<Shader>> {
     Ok(shaders)
 }
 
-/// A shader the in-app browser read from a Shadertoy page.
+/// A shader the bookmark read from a Shadertoy page.
 pub fn parse_page_shader(value: Value) -> Result<Shader> {
     let raw: RawShader = serde_json::from_value(value)?;
     if !is_remote_id(&raw.info.id) {
