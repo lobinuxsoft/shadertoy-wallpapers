@@ -35,7 +35,7 @@ export function About() {
               kde-shader-wallpaper (el detalle está en ATTRIBUTION.md). Las tipografías son Unbounded y
               Figtree, bajo la SIL Open Font License 1.1.
             </p>
-            <p class="muted">github.com/lobinuxsoft/shadertoy-wallpapers</p>
+            <p class="muted">github.com/lobinuxsoft/nanduti</p>
             <button class="primary" onClick={() => setOpen(false)}>Cerrar</button>
           </section>
         </div>

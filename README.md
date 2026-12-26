@@ -47,7 +47,7 @@ mismo) se comporta igual.
 ## Instalación
 
 Las versiones están en la página de
-[releases](https://github.com/lobinuxsoft/shadertoy-wallpapers/releases) como AppImage (cualquier
+[releases](https://github.com/lobinuxsoft/nanduti/releases) como AppImage (cualquier
 distro, y lo más simple en Bazzite y YaguareteOS), `.rpm` (Fedora) y `.deb` (Debian, Ubuntu). La
 app se actualiza sola. También se puede compilar desde el código (ver [Desarrollo](#desarrollo)).
 
@@ -245,6 +245,10 @@ estaban, porque cambiarlos rompería lo que ya está instalado:
 | Servicio del llavero, `ar.lobinux.shadertoywallpapers` | La API key guardada no aparecería |
 | Clave `shadertoyWallpapers` de los archivos `.shadertoy-wallpapers.json` | Los que ya bajaste, y los que baja un marcador guardado antes, dejarían de cargar |
 | Clave de firma | Las versiones instaladas rechazarían la actualización |
+
+El repo también se llamaba `shadertoy-wallpapers`. GitHub redirige esa dirección, y por ahí buscan
+su actualización las versiones hasta la 0.2.2: no hay que crear otro repo con ese nombre, porque
+cortaría la redirección.
 
 ## Cómo funciona
 
