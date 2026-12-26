@@ -12,7 +12,8 @@ Son dos piezas:
 
 - **App** (`app/`, Rust + Tauri 2 + SolidJS): trae shaders de Shadertoy, los muestra en una vista
   previa WebGL, adapta el GLSL a Qt 6, lo compila a `.qsb` con `qsb` y lo guarda en una caché con
-  nombre y autor. Desde ahí lo ponés de fondo.
+  nombre y autor. Desde ahí lo ponés de fondo. También trae un [editor por nodos](#crear-un-shader)
+  para armar shaders propios sin escribir código.
 - **Plugin de fondo** (`plasma/package/`, QML): reproduce las pasadas compiladas con `ShaderEffect`,
   les pasa tiempo, resolución y mouse, respeta un límite de FPS y se pausa con ventanas a pantalla
   completa.
@@ -36,6 +37,7 @@ sobre el fondo. No es una opción.
 | App: compila, `cargo clippy` sin avisos, pruebas de conversión y `qsb` | Probado en la nube |
 | Conversión con 267 shaders reales | Compilan con `qsb` y pasan por el driver de OpenGL los 267 (en la nube) |
 | Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, Volume A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
+| Editor por nodos: cada nodo y cada opción compilan con `qsb` y con el driver; armar, guardar, reabrir y aplicar | Probado en la nube, también dentro de Plasma 6.6.7 con OpenGL por software; falta en una PC con placa de video |
 | Escena QML del plugin multipasada, con Cube A, Volume A, volúmenes, teclado y video | Probada fuera de Plasma con los mismos shaders |
 | Plugin dentro de Plasma, marcador del navegador, aplicar fondo por pantalla | Probado en una PC con KDE Plasma 6.8 y una Radeon (shaders multipasada como NfVGDm) |
 | Releases, actualizador firmado y paquetes | Publicados desde la 0.2.0, con las firmas verificadas |
@@ -77,6 +79,37 @@ cerrá sesión y volvé a entrar (o corré `plasmashell --replace`).
 La ventana se abre maximizada la primera vez y, desde ahí, como la dejaste: maximizada, a pantalla
 completa o con tu tamaño (lo recuerda en `~/.local/share/shadertoy-wallpapers/window.json`, así
 que sobrevive a las actualizaciones). El lugar lo elige Plasma: en Wayland las apps no pueden.
+
+## Crear un shader
+
+*Crear un shader* es un editor por nodos: cada nodo hace una cosa (un ruido, un círculo, una mezcla),
+los cables llevan el resultado de uno a otro, y lo que llega a *Salida* es lo que se ve. La vista previa
+se actualiza con cada cambio, sin volver a empezar el tiempo.
+
+- **Agregar un nodo:** *Agregar nodo*, clic derecho en el lienzo o la barra espaciadora, y escribís lo que
+  buscás. Si soltás un cable en el vacío, el nodo que elijas queda conectado.
+- **Conectar:** arrastrá de una salida a una entrada. Para sacar un cable, agarralo de la entrada y soltalo
+  en el vacío. Una entrada sin cable usa el valor que tiene al lado: arrastralo o hacé clic y escribilo.
+- **Lo demás:** *Ordenar* acomoda los nodos en columnas, y *Atajos* muestra los del teclado (copiar, pegar,
+  duplicar, deshacer).
+
+Ponele nombre y autor, y *Guardar y usar de fondo* hace lo mismo que con un shader traído. En *Mis
+shaders*, los que hiciste con nodos tienen *Editar*, que los vuelve a abrir como los dejaste. Lo que
+estás armando se conserva aunque cierres la app sin guardarlo.
+
+| Grupo | Nodos |
+|---|---|
+| Entrada | UV, tiempo, resolución, mouse, número, color, textura (una imagen tuya) |
+| Matemática | sumar, restar, multiplicar, dividir, potencia, seno, mínimo y máximo (también suaves), limitar, escalón, rampa suave, cambiar de rango, mezclar y otros |
+| Vectores | armar, separar, reordenar, largo, distancia, producto escalar y vectorial, normalizar |
+| Coordenadas | mosaico, desplazar, rotar, polares, remolino, corte radial, esfera |
+| Ruido | fractal (Perlin, Simplex o de valor), blanco, Voronoi |
+| Formas | círculo, rectángulo, anillo, polígono, damero |
+| Color | fundir, desaturar, luminosidad, arcoíris |
+
+Esta primera versión arma shaders de una sola pasada. Quedan para después los buffers A a D, los
+subgrafos, los grupos y notas, y exportar el GLSL
+([issue 19](https://github.com/lobinuxsoft/nanduti/issues/19)).
 
 ## Mis shaders
 
@@ -286,7 +319,9 @@ cortaría la redirección.
    comunes en Shadertoy.
 5. Queda todo en `~/.local/share/shadertoy-wallpapers/shaders/<id>/`: `shader.json` (la descripción
    con el código), `<pasada>.frag` y `.frag.qsb` por pasada, `scene.json` (la copia del plugin, con
-   rutas locales) y `meta.json` con nombre, autor y enlace.
+   rutas locales) y `meta.json` con nombre, autor y enlace. Si se hizo con nodos, también `graph.json`
+   con el grafo. En `scene.json` cada `.qsb` lleva un `?` con la huella de su contenido, para que el
+   fondo se redibuje al guardar de nuevo el mismo shader.
 6. *Usar de fondo* llama por D-Bus a `org.kde.PlasmaShell.evaluateScript`, que pone el plugin en
    los escritorios de las pantallas elegidas (de la actividad actual) y le escribe la escena, el
    nombre, el autor, el límite de FPS y la resolución. La app le pregunta a Plasma qué pantallas
@@ -304,6 +339,28 @@ cortaría la redirección.
    vista previa es una textura 3D de verdad, dibujada capa por capa. El teclado es
    una textura negra de 256×3, el sonido una de 512×2 y la cámara una de 1×1.
 
+### El editor por nodos
+
+Está en `app/src/graph/`: `nodes.ts` es el catálogo (qué entradas, salidas y opciones tiene cada nodo, y
+qué GLSL escribe), `generate.ts` recorre el grafo desde *Salida* y escribe un `mainImage` común de
+Shadertoy, y de ahí en más el shader sigue el mismo camino que uno traído. Un nodo que no llega a la salida
+no se escribe. Si el código de un nodo no compila, el error aparece en ese nodo.
+
+El grafo se guarda así:
+
+```json
+{ "version": 1,
+  "passes": [{ "kind": "image",
+    "nodes": [{ "id": 1, "type": "output", "x": 400, "y": 0 },
+              { "id": 2, "type": "fractalNoise", "x": 0, "y": 0, "fields": { "basis": "simplex" }, "pins": { "scale": [3] } }],
+    "wires": [{ "from": [2, "value"], "to": [1, "color"] }] }] }
+```
+
+`passes` ya es una lista para que los buffers entren sin cambiar lo guardado. Los nodos, sus entradas y
+sus opciones van por nombre: un nombre publicado no se cambia, porque hay grafos guardados que lo usan. Un
+grafo de una versión más nueva, o con un nodo que esta app no conoce, no se abre y la app lo dice, para no
+perder nada al guardarlo de nuevo.
+
 ## Pruebas
 
 ```bash
@@ -316,7 +373,12 @@ app/tests/browser/run.sh                  # marcador, contra un Shadertoy falso
 ```bash
 app/tests/layout/run.sh                   # la ventana de la app en varios tamaños, sin desbordes
 app/tests/corpus/run.sh                   # cuántos shaders reales compilan con qsb y con el driver
+app/tests/graph/run.sh                    # editor por nodos: el GLSL que genera y el editor en uso
 ```
+
+`app/tests/graph/run.sh` arma un grafo por cada nodo y cada opción (143), los compila con `qsb` y con el
+driver, y después usa el editor en WebKitGTK: agrega nodos, los conecta, cambia valores, guarda, reabre
+y aplica.
 
 `app/tests/corpus/run.sh` sin argumentos toma prestados los 267 shaders de Shadertoy de una sola
 pasada que trae kde-shader-wallpaper (no se suman a este repo), los compila con qsb y después

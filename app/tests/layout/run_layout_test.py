@@ -7,6 +7,7 @@ Usage: run_layout_test.py <built test page dir> <screenshot dir>
 """
 
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -23,7 +24,12 @@ shots.mkdir(parents=True, exist_ok=True)
 CASES = [(1280, 900, ""), (1000, 700, ""), (700, 900, ""), (1280, 900, "Mis shaders"), (700, 900, "Mis shaders"), (600, 600, "Acerca de"), (1229, 1180, "Error"),
          (1200, 800, "Reportar"), (800, 560, "Reportar"), (700, 900, "Reportar"), (1200, 800, "Reportar sin error"),
          (800, 560, ""), (1200, 800, ""), (1200, 800, "Pegar código"), (1200, 800, "Archivo"), (1200, 800, "Buscar (API)"),
-         (1920, 1080, ""), (1920, 1080, "Mis shaders"), (2560, 1440, "Mis shaders")]
+         (1920, 1080, ""), (1920, 1080, "Mis shaders"), (2560, 1440, "Mis shaders"),
+         (800, 560, "Crear un shader"), (1000, 700, "Crear un shader"), (1280, 900, "Crear un shader buscar"),
+         (1366, 768, "Crear un shader atajos"), (700, 900, "Crear un shader"), (1920, 1080, "Crear un shader"), (2560, 1440, "Crear un shader")]
+
+# ONLY="Crear un shader": just the cases of those tabs, for a quick look while working on one.
+CASES = [case for case in CASES if os.environ.get("ONLY", "") in case[2]]
 
 # A real window, so ImageMagick's `import` can take the screenshot from the X display.
 window = Gtk.Window()

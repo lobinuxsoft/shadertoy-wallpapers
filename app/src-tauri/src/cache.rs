@@ -2,14 +2,18 @@
 //!
 //! - `shader.json`: the description as Shadertoy gave it, with every pass's source.
 //! - `<pass>.frag` and `<pass>.frag.qsb`: each pass adapted to Qt 6 and compiled.
+//! - `graph.json`: the nodes it was made with, only for shaders from the app's editor.
 //! - `scene.json`: the copy the plugin reads, with local paths and without sources.
 //! - `meta.json`: name, author and link; written last, so a failed compile never shows up
 //!   as a cached shader.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tokio::fs;
 
 use crate::convert;
@@ -28,6 +32,9 @@ pub struct Entry {
     pub url: String,
     /// The plugin's copy of the description (`scene.json`).
     pub scene: PathBuf,
+    /// It was made with the editor, so it can be opened there again.
+    #[serde(default)]
+    pub graph: bool,
 }
 
 fn root() -> Result<PathBuf> {
@@ -58,6 +65,15 @@ fn path_text(path: &Path) -> Result<String> {
     path.to_str().map(str::to_owned).ok_or_else(|| Error::NonUtf8Path(path.to_path_buf()))
 }
 
+/// A compiled pass as the plugin gets it: its file, with a mark of what is inside. Saving a shader
+/// again writes the same file, and Plasma only draws the new one if its address changed.
+fn marked_url(path: &Path, source: &str) -> Result<String> {
+    let mut url = reqwest::Url::from_file_path(path).map_err(|()| Error::NonUtf8Path(path.to_path_buf()))?;
+    let mark: String = Sha256::digest(source.as_bytes()).iter().take(6).map(|b| format!("{b:02x}")).collect();
+    url.set_query(Some(&mark));
+    Ok(url.into())
+}
+
 /// Adapts and compiles every pass into `dir`, and returns the plugin's copy of the
 /// description. `local` maps a Shadertoy media path to the file on disk.
 pub async fn build_scene(
@@ -74,7 +90,8 @@ pub async fn build_scene(
     for pass in &program.passes {
         let stem = pass_stem(pass);
         let adapted = dir.join(format!("{stem}.frag"));
-        fs::write(&adapted, convert::to_qt6(&program.common, pass)).await?;
+        let source = convert::to_qt6(&program.common, pass);
+        fs::write(&adapted, &source).await?;
         let compiled = dir.join(format!("{stem}.frag.qsb"));
         qsb::compile(&adapted, &compiled)
             .await
@@ -97,8 +114,9 @@ pub async fn build_scene(
             kind: pass.kind,
             buffer: pass.buffer,
             code: String::new(),
-            qsb: Some(path_text(&compiled)?),
+            qsb: Some(marked_url(&compiled, &source)?),
             glsl: Some(convert::desktop_glsl(&program.common, &pass.code)),
+            // A plain path: `plasma::shows` looks for the shader's folder in what Plasma keeps.
             vertex: Some(vertex_qsb.clone()),
             inputs,
         });
@@ -122,6 +140,15 @@ pub async fn store(client: &Client, shader: &Shader) -> Result<Entry> {
     let scene_path = dir.join("scene.json");
     fs::write(&scene_path, serde_json::to_vec(&scene)?).await?;
 
+    match &shader.graph {
+        Some(graph) => fs::write(dir.join("graph.json"), serde_json::to_vec(graph)?).await?,
+        // The same shader brought again without its nodes: they would open an older version.
+        None => match fs::remove_file(dir.join("graph.json")).await {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        },
+    }
+
     let entry = Entry {
         id: shader.id.clone(),
         name: shader.name.clone(),
@@ -129,6 +156,7 @@ pub async fn store(client: &Client, shader: &Shader) -> Result<Entry> {
         description: shader.description.clone(),
         url: shader.url.clone(),
         scene: scene_path,
+        graph: shader.graph.is_some(),
     };
     fs::write(dir.join("meta.json"), serde_json::to_vec_pretty(&entry)?).await?;
     Ok(entry)
@@ -164,7 +192,8 @@ pub async fn find(id: &str) -> Result<Entry> {
 /// A saved shader as the app shows it, for the preview in "Mis shaders".
 pub async fn load(id: &str) -> Result<Shader> {
     let entry = find(id).await?;
-    let program = read_program(&root()?.join(id))
+    let dir = root()?.join(id);
+    let program = read_program(&dir)
         .await
         .ok_or_else(|| Error::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "shader.json")))?;
     Ok(Shader {
@@ -175,6 +204,7 @@ pub async fn load(id: &str) -> Result<Shader> {
         url: entry.url,
         program,
         unsupported: None,
+        graph: read_graph(&dir).await,
     })
 }
 
@@ -186,20 +216,14 @@ pub async fn remove(id: &str) -> Result<()> {
     if crate::plasma::shows(&dir).await {
         return Err(Error::InUse(entry.name));
     }
-    let program = read_program(&dir).await;
+    let own = read_media(&dir).await;
     fs::remove_dir_all(&dir).await?;
 
-    let Some(program) = program else { return Ok(()) };
-    let mut kept = std::collections::HashSet::new();
+    let mut kept = HashSet::new();
     for other in list().await? {
-        if let Some(p) = read_program(&root()?.join(&other.id)).await {
-            kept.extend(p.media().into_iter().map(str::to_owned));
-        }
+        kept.extend(read_media(&root()?.join(&other.id)).await);
     }
-    for media in program.media() {
-        if kept.contains(media) {
-            continue;
-        }
+    for media in own.difference(&kept) {
         if let Ok(path) = media::local_path(media) {
             match fs::remove_file(&path).await {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
@@ -213,6 +237,34 @@ pub async fn remove(id: &str) -> Result<()> {
 async fn read_program(dir: &Path) -> Option<Description> {
     let bytes = fs::read(dir.join("shader.json")).await.ok()?;
     serde_json::from_slice(&bytes).ok()
+}
+
+async fn read_graph(dir: &Path) -> Option<Value> {
+    let bytes = fs::read(dir.join("graph.json")).await.ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// The media a saved shader needs: what its passes read, and the pictures of nodes that are in
+/// its graph without feeding anything yet.
+async fn read_media(dir: &Path) -> HashSet<String> {
+    fn pictures(value: &Value, found: &mut HashSet<String>) {
+        match value {
+            Value::String(text) if text.starts_with("/local/") => {
+                found.insert(text.clone());
+            }
+            Value::Array(items) => items.iter().for_each(|v| pictures(v, found)),
+            Value::Object(fields) => fields.values().for_each(|v| pictures(v, found)),
+            _ => {}
+        }
+    }
+    let mut found = HashSet::new();
+    if let Some(program) = read_program(dir).await {
+        found.extend(program.media().into_iter().map(str::to_owned));
+    }
+    if let Some(graph) = read_graph(dir).await {
+        pictures(&graph, &mut found);
+    }
+    found
 }
 
 /// The plugin's copy, as compact JSON for its configuration.
@@ -270,6 +322,46 @@ mod tests {
         }
     }
 
+    /// What the editor does: save, open again, change, save over it, and use it as wallpaper.
+    #[tokio::test]
+    async fn a_shader_from_the_editor_keeps_its_nodes() {
+        if qsb::locate().is_none() {
+            eprintln!("qsb not installed; skipping");
+            return;
+        }
+        let data = std::env::temp_dir().join(format!("graph-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = Some(data.clone()));
+        let made = |color: &str, graph: Option<Value>| -> Shader {
+            let mut shader = serde_json::json!({
+                "id": "local-0123456789ab", "name": "Mío", "author": "yo", "description": "", "url": "", "unsupported": null,
+                "program": {"version": 1, "passes": [{"kind": "image", "inputs": [],
+                    "code": format!("void mainImage(out vec4 c, in vec2 p) {{ c = vec4({color}); }}")}]},
+            });
+            if let Some(graph) = graph {
+                shader["graph"] = graph;
+            }
+            serde_json::from_value(shader).unwrap()
+        };
+        let client = Client::new();
+        let graph = serde_json::json!({"version": 1, "passes": [{"kind": "image", "nodes": [], "wires": []}]});
+        let entry = store(&client, &made("0.1", Some(graph.clone()))).await.unwrap();
+        assert!(entry.graph && list().await.unwrap()[0].graph);
+        assert_eq!(load(&entry.id).await.unwrap().graph, Some(graph.clone()));
+
+        let before = scene_json(&entry).await.unwrap();
+        let same = store(&client, &made("0.1", Some(graph.clone()))).await.unwrap();
+        assert_eq!(scene_json(&same).await.unwrap(), before);
+        let after = scene_json(&store(&client, &made("0.2", Some(graph))).await.unwrap()).await.unwrap();
+        assert_ne!(after, before, "Plasma has to see that the shader changed");
+        assert!(after.contains(&format!("{}/", data.join("shaders/local-0123456789ab").display())), "deleting it checks this");
+
+        let plain = store(&client, &made("0.2", None)).await.unwrap();
+        assert!(!plain.graph && load(&plain.id).await.unwrap().graph.is_none());
+        crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = None);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
     /// Deleting one shader takes its folder and the media only it used; shared media stays.
     #[tokio::test]
     async fn remove_keeps_media_another_shader_uses() {
@@ -308,6 +400,17 @@ mod tests {
         assert!(media::local_path("/media/a/shared.png").unwrap().exists());
         assert_eq!(list().await.unwrap().iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bbbbbb"]);
         assert!(remove("aaaaaa").await.is_err());
+
+        // A picture only a graph names, in a node that feeds nothing yet, is in use too.
+        save("cccccc", &["/local/mine.png", "/local/loose.png"]);
+        std::fs::write(
+            data.join("shaders/bbbbbb/graph.json"),
+            r#"{"passes":[{"nodes":[{"type":"texture","fields":{"image":"/local/loose.png"}}]}]}"#,
+        )
+        .unwrap();
+        remove("cccccc").await.unwrap();
+        assert!(!media::local_path("/local/mine.png").unwrap().exists());
+        assert!(media::local_path("/local/loose.png").unwrap().exists());
         crate::paths::OVERRIDE.with(|o| *o.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&data);
     }
