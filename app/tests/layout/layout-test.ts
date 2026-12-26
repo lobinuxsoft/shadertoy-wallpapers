@@ -114,6 +114,8 @@ const press = (text: string, where = "button") =>
   (Array.from(document.querySelectorAll<HTMLElement>(where)).find((b) => b.textContent?.trim() === text))?.click();
 
 const savedTab = params.get("tab") === "Mis shaders";
+// The shaders that come with the app, the other side of Mis shaders.
+const examplesTab = params.get("tab") === "Ejemplos";
 // The node editor, with its search and its shortcuts open too.
 const making = params.get("tab")?.startsWith("Crear un shader") ?? false;
 void import("../../src/index.tsx");
@@ -127,7 +129,7 @@ const loadFile = () => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 // The Mis shaders case opens a saved shader from its card instead of importing one.
-if (!savedTab && !making) {
+if (!savedTab && !examplesTab && !making) {
   setTimeout(() => press("Traer un shader", "header button"), 300);
   setTimeout(loadFile, 400);
 }
@@ -135,10 +137,11 @@ if (!savedTab && !making) {
 const way = ["Pegar código", "Archivo", "Buscar (API)"].includes(params.get("tab") ?? "");
 setTimeout(() => {
   if (params.get("tab") === "Reportar sin error") press("Acerca de");
+  else if (examplesTab) press("Ejemplos", ".ways button");
   else if (making) press("Crear un shader", "header button");
   else if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
 }, 600);
-if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
+if (savedTab || examplesTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
 if (params.get("tab")?.endsWith("buscar")) setTimeout(() => press("Agregar nodo", ".graph-tools button"), 1200);
 if (params.get("tab")?.endsWith("atajos")) setTimeout(() => press("Atajos", ".graph-tools button"), 1200);
 if (failing) setTimeout(() => press("Guardar"), 900);
@@ -176,12 +179,20 @@ setTimeout(() => {
       if (name && value && name.scrollWidth > name.clientWidth + 1) found.push(`"${name.textContent}" does not fit in its node`);
     }
   }
-  if (!savedTab && !making && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
+  if (!savedTab && !examplesTab && !making && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
   if (savedTab) {
     const title = document.querySelector(".details h2")?.textContent;
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);
     if (!Array.from(document.querySelectorAll(".details button")).some((b) => b.textContent?.trim() === "Usar de fondo"))
       found.push("a saved shader's page has no Usar de fondo button");
+  }
+  if (examplesTab) {
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(".list .card"));
+    const title = document.querySelector(".details h2")?.textContent;
+    if (cards.length < 10 || title !== cards[0].querySelector("h3")?.textContent) found.push(`${cards.length} examples, and the first one shows ${title}`);
+    if (!Array.from(document.querySelectorAll(".details button")).some((b) => b.textContent?.trim() === "Editar una copia")) found.push("an example made with nodes offers no copy to edit");
+    for (const picture of Array.from(document.querySelectorAll<HTMLImageElement>(".list .thumb")))
+      if (!picture.naturalWidth || picture.classList.contains("none")) found.push("an example has no picture");
   }
   if (params.get("tab") === "Error") {
     const text = document.querySelector("footer");

@@ -57,4 +57,4 @@ if result["failures"]:
     if len(sys.argv) > 2 and shutil.which("import"):
         subprocess.run(["import", "-window", "root", sys.argv[2]], check=False)
     sys.exit(1)
-print(f"ok: a graph is made, saved, opened again and used from the editor; the preview draws {result['drawn']} sample graphs")
+print(f"ok: a graph is made, saved, opened again and used from the editor; an example is used, and edited as a copy; the preview draws {result['drawn']} sample graphs")

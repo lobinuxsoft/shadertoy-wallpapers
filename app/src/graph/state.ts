@@ -163,6 +163,15 @@ export function createEditor() {
     /** Opens a saved shader. Throws when its nodes cannot be read. */
     openSaved: (shader: Shader) =>
       open({ id: shader.id, name: shader.name, author: shader.author, description: shader.description, graph: parseGraph(shader.graph), dirty: false }),
+    /** Opens a copy of a shader that stays as it is, to be saved as another one. */
+    openCopy: (shader: Shader) =>
+      open({
+        ...fresh(),
+        name: `${shader.name} (copia)`,
+        author: localStorage.getItem(AUTHOR) || shader.author,
+        description: shader.description,
+        graph: parseGraph(shader.graph),
+      }),
     markSaved: (as: Sheet) => {
       saved = as;
       setNamed(false);

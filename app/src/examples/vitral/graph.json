@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "passes": [
+    { "kind": "image", "nodes": [
+      {"id":1,"type":"output","x":2520,"y":-35},
+      {"id":2,"type":"time","x":0,"y":-80},
+      {"id":3,"type":"multiply","x":280,"y":-2,"pins":{"b":[0.35]}},
+      {"id":4,"type":"voronoi","x":560,"y":-107,"pins":{"scale":[5]}},
+      {"id":5,"type":"sine","x":280,"y":-128},
+      {"id":6,"type":"mulAdd","x":560,"y":-293,"pins":{"scale":[0.08],"offset":[0.9]}},
+      {"id":7,"type":"mulAdd","x":840,"y":-80,"pins":{"scale":[0.42]}},
+      {"id":8,"type":"rainbow","x":1120,"y":-308},
+      {"id":9,"type":"blend","x":1400,"y":-326,"fields":{"mode":"multiply"},"pins":{"opacity":[0.75]}},
+      {"id":10,"type":"fractalNoise","x":1120,"y":-92,"pins":{"scale":[2.2],"octaves":[3],"distortion":[0.7]}},
+      {"id":11,"type":"remap","x":1400,"y":-20,"pins":{"from":[0.25,0.75],"to":[0.45,1.5]}},
+      {"id":12,"type":"multiply","x":1680,"y":-158},
+      {"id":13,"type":"smoothstep","x":1400,"y":166,"pins":{"low":[0.02],"high":[0.2]}},
+      {"id":14,"type":"mulAdd","x":1680,"y":-2,"pins":{"scale":[0.45],"offset":[0.6]}},
+      {"id":15,"type":"multiply","x":1960,"y":-158},
+      {"id":16,"type":"smoothstep","x":1960,"y":-2,"pins":{"low":[0.022],"high":[0.034]}},
+      {"id":17,"type":"mix","x":2240,"y":-80,"pins":{"a":[0.051,0.039,0.094]}}
+    ], "wires": [
+      {"from":[2,"slow"],"to":[3,"a"]},
+      {"from":[3,"out"],"to":[4,"phase"]},
+      {"from":[2,"slow"],"to":[5,"value"]},
+      {"from":[5,"out"],"to":[6,"value"]},
+      {"from":[4,"cell"],"to":[7,"value"]},
+      {"from":[6,"out"],"to":[7,"offset"]},
+      {"from":[7,"out"],"to":[8,"phase"]},
+      {"from":[8,"rgb"],"to":[9,"a"]},
+      {"from":[8,"rgb"],"to":[9,"b"]},
+      {"from":[2,"slow"],"to":[10,"phase"]},
+      {"from":[10,"value"],"to":[11,"value"]},
+      {"from":[9,"rgb"],"to":[12,"a"]},
+      {"from":[11,"out"],"to":[12,"b"]},
+      {"from":[4,"edge"],"to":[13,"value"]},
+      {"from":[13,"out"],"to":[14,"value"]},
+      {"from":[12,"out"],"to":[15,"a"]},
+      {"from":[14,"out"],"to":[15,"b"]},
+      {"from":[4,"edge"],"to":[16,"value"]},
+      {"from":[15,"out"],"to":[17,"b"]},
+      {"from":[16,"out"],"to":[17,"t"]},
+      {"from":[17,"out"],"to":[1,"color"]}
+    ] }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "local-c04a1b0ffe01",
+  "name": "Coral",
+  "author": "Ñandutí",
+  "description": "Dos sustancias que se comen y se esparcen dibujan un coral que nunca se queda quieto (reacción-difusión de Gray-Scott). Los buffers A y B se leen uno al otro, así avanza dos pasos por cuadro.",
+  "group": "Hechos con código",
+  "order": 10,
+  "channels": {
+    "buffer-a": ["B"],
+    "buffer-b": ["A"],
+    "image": ["B"]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "local-cb9c7acf7c42",
+  "name": "Dunas",
+  "author": "Ñandutí",
+  "description": "Tres capas de dunas que se desplazan a distinta velocidad bajo un sol que late. Cada duna es un ruido leído en una sola dirección.",
+  "group": "Hechos con nodos",
+  "order": 10
+}

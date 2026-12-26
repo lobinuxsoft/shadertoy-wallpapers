@@ -12,8 +12,8 @@ Son dos piezas:
 
 - **App** (`app/`, Rust + Tauri 2 + SolidJS): trae shaders de Shadertoy, los muestra en una vista
   previa WebGL, adapta el GLSL a Qt 6, lo compila a `.qsb` con `qsb` y lo guarda en una caché con
-  nombre y autor. Desde ahí lo ponés de fondo. También trae un [editor por nodos](#crear-un-shader)
-  para armar shaders propios sin escribir código.
+  nombre y autor. Desde ahí lo ponés de fondo. También trae [ejemplos](#ejemplos) listos para usar y un
+  [editor por nodos](#crear-un-shader) para armar shaders propios sin escribir código.
 - **Plugin de fondo** (`plasma/package/`, QML): reproduce las pasadas compiladas con `ShaderEffect`,
   les pasa tiempo, resolución y mouse, respeta un límite de FPS y se pausa con ventanas a pantalla
   completa.
@@ -38,6 +38,7 @@ sobre el fondo. No es una opción.
 | Conversión con 267 shaders reales | Compilan con `qsb` y pasan por el driver de OpenGL los 267 (en la nube) |
 | Vista previa WebGL multipasada (buffers, texturas, cubemaps, Cube A, Volume A, volúmenes, teclado) | Probada en WebKitGTK con shaders de prueba; el video no, porque ese WebKitGTK no reproduce video |
 | Editor por nodos: cada nodo y cada opción compilan con `qsb` y con el driver; armar, guardar, reabrir y aplicar | Probado en la nube, también dentro de Plasma 6.6.7 con OpenGL por software; falta en una PC con placa de video |
+| Ejemplos incluidos: compilan con `qsb` y con el driver, se dibujan y se mueven | Probado en la nube; uno hecho con nodos y uno con buffers, también de fondo en Plasma 6.6.7 |
 | Escena QML del plugin multipasada, con Cube A, Volume A, volúmenes, teclado y video | Probada fuera de Plasma con los mismos shaders |
 | Plugin dentro de Plasma, marcador del navegador, aplicar fondo por pantalla | Probado en una PC con KDE Plasma 6.8 y una Radeon (shaders multipasada como NfVGDm) |
 | Releases, actualizador firmado y paquetes | Publicados desde la 0.2.0, con las firmas verificadas |
@@ -57,6 +58,9 @@ No hace falta instalar el plugin de Plasma aparte: la app lo trae adentro y lo p
 cada vez que se abre, si falta o si es de otra versión.
 
 ## Primeros pasos
+
+La primera vez, la app se abre en los [ejemplos](#ejemplos): con *Usar de fondo* ya tenés uno puesto. Para
+usar uno de Shadertoy:
 
 1. **Traé un shader.** La forma más simple es el marcador del navegador: en *Traer un shader* →
    *Shadertoy*, arrastrá el enlace *Shadertoy → fondo* a la barra de marcadores de tu navegador.
@@ -79,6 +83,17 @@ cerrá sesión y volvé a entrar (o corré `plasmashell --replace`).
 La ventana se abre maximizada la primera vez y, desde ahí, como la dejaste: maximizada, a pantalla
 completa o con tu tamaño (lo recuerda en `~/.local/share/shadertoy-wallpapers/window.json`, así
 que sobrevive a las actualizaciones). El lugar lo elige Plasma: en Wayland las apps no pueden.
+
+## Ejemplos
+
+Están en *Mis shaders* → *Ejemplos*, vienen con la app y andan sin conexión:
+
+- **Hechos con nodos:** Dunas, Encaje ñandutí, Aurora, Planeta, Lámpara de lava, Agua, Vitral, Túnel y
+  Puntos. *Editar una copia* abre el grafo en el editor, para ver cómo está hecho o cambiarlo.
+- **Hechos con código:** Coral, una reacción-difusión con dos buffers que se leen entre sí.
+
+*Usar de fondo* lo guarda en *Mis shaders* y lo aplica. El ejemplo queda siempre como vino: lo que cambies
+se guarda como un shader aparte.
 
 ## Crear un shader
 
@@ -113,7 +128,7 @@ subgrafos, los grupos y notas, y exportar el GLSL
 
 ## Mis shaders
 
-*Mis shaders* lista lo que guardaste, y la app se abre ahí cuando ya hay alguno. Tocá uno para verlo
+*Mis shaders* lista lo que guardaste, al lado de los ejemplos, y la app se abre ahí cuando ya hay alguno. Tocá uno para verlo
 en la vista previa (la primera vez, la app le saca la imagen de su tarjeta); *Usar de fondo* lo
 aplica con las pantallas, FPS y resolución de *En tu escritorio*, y *Guardar de nuevo*
 lo vuelve a compilar (sirve después de actualizar la app). *Borrar* pide confirmación y no borra un
@@ -361,6 +376,24 @@ sus opciones van por nombre: un nombre publicado no se cambia, porque hay grafos
 grafo de una versión más nueva, o con un nodo que esta app no conoce, no se abre y la app lo dice, para no
 perder nada al guardarlo de nuevo.
 
+### Los ejemplos incluidos
+
+Cada uno es una carpeta en `app/src/examples/`; la app las junta sola, sin una lista que mantener:
+
+- `example.json`: `id` (`local-` y 12 dígitos hexadecimales; no se cambia, porque lo guardado va por ahí),
+  `name`, `author`, `description`, `group` (el título bajo el que aparece) y `order`.
+- `thumb.jpg`: su imagen. La saca `THUMBS=1 ONLY="Nombre" app/tests/examples/run.sh`.
+- Lo que dibuja, de una de dos formas:
+  - `graph.json`, un grafo del editor. El de un shader guardado está en
+    `~/.local/share/shadertoy-wallpapers/shaders/<id>/graph.json`.
+  - GLSL como en Shadertoy, un archivo por pasada: `common.glsl`, `buffer-a.glsl` a `buffer-d.glsl`,
+    `cube-a.glsl`, `volume-a.glsl` e `image.glsl`. En `example.json`, `channels` dice qué lee cada una
+    desde `iChannel0`: `{ "buffer-a": ["B", "keyboard"], "image": ["A"] }`. Un canal puede ser un buffer
+    (`A` a `D`), `cube`, `volume`, `keyboard`, `null` si queda vacío, o
+    `{ "from": "A", "filter": "nearest", "wrap": "repeat" }` para cambiarle el filtro o la repetición.
+
+Tienen que ser propios: los de otros autores no van en el repo. Por ahora un ejemplo no puede traer imágenes.
+
 ## Pruebas
 
 ```bash
@@ -374,6 +407,7 @@ app/tests/browser/run.sh                  # marcador, contra un Shadertoy falso
 app/tests/layout/run.sh                   # la ventana de la app en varios tamaños, sin desbordes
 app/tests/corpus/run.sh                   # cuántos shaders reales compilan con qsb y con el driver
 app/tests/graph/run.sh                    # editor por nodos: el GLSL que genera y el editor en uso
+app/tests/examples/run.sh                 # los ejemplos incluidos: sus archivos, qsb, driver y vista previa
 ```
 
 `app/tests/graph/run.sh` arma un grafo por cada nodo y cada opción (143), los compila con `qsb` y con el
