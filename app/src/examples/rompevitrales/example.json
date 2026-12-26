@@ -1,0 +1,9 @@
+{
+  "id": "local-3fa8d17b60e9",
+  "name": "Rompevitrales",
+  "author": "Ñandutí",
+  "description": "Una bolita de luz que rompe vitrales pieza por pieza, y el sol que va entrando. Las gotas que caen dan tres bolitas o una paleta más ancha.\n\nFlechas: mover la paleta. Espacio: largar la bolita. P: pausa. R: empezar de nuevo.\nSi nadie toca una tecla juega solo, y de fondo también.",
+  "group": "Juegos",
+  "order": 4,
+  "channels": { "buffer-a": ["A", "keyboard"], "image": ["A"] }
+}

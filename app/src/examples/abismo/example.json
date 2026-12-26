@@ -1,0 +1,9 @@
+{
+  "id": "local-b4d20f6a915c",
+  "name": "Abismo",
+  "author": "Ñandutí",
+  "description": "Un submarino contra oleadas de criaturas luminosas que bajan en picada desde la formación. Doce seguidas sin que te toquen dan tiro triple.\n\nFlechas: mover. Espacio: disparar. P: pausa. R: empezar de nuevo.\nSi nadie toca una tecla juega solo, y de fondo también.",
+  "group": "Juegos",
+  "order": 2,
+  "channels": { "buffer-a": ["A", "keyboard"], "image": ["A"] }
+}

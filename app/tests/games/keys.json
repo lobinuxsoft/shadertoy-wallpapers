@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "passes": [
+    {
+      "kind": "buffer",
+      "buffer": "A",
+      "code": "void mainImage(out vec4 c, in vec2 f) { c = texelFetch(iChannel0, ivec2(int(f.x) & 255, 0), 0); }",
+      "inputs": [{ "channel": 0, "kind": "keyboard", "filter": "nearest", "wrap": "clamp", "vflip": false }]
+    },
+    { "kind": "image", "code": "void mainImage(out vec4 c, in vec2 f) { c = vec4(0, 0, 0, 1); }", "inputs": [] }
+  ]
+}

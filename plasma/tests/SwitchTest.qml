@@ -5,7 +5,7 @@
 // picked, and prints "SCENE <file>" as each one loads and "SWITCHED <n>" at the end. The script fails on any warning printed meanwhile, such as
 // a binding that reads the old shader's input after it is gone.
 //
-// Arguments after the file: <scene.json> <scene.json> ...
+// Arguments after the file: <scene.json> <scene.json> ... ("none" is a wallpaper with no shader to draw)
 
 import QtQuick
 import QtQuick.Window
@@ -23,6 +23,8 @@ Window {
     color: "black"
 
     function load(path) {
+        if (path === "none")
+            return null;
         const request = new XMLHttpRequest();
         request.open("GET", "file://" + path, false);
         request.send(null);

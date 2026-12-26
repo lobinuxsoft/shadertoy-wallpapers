@@ -1,0 +1,8 @@
+{
+  "id": "local-eb21defa5561",
+  "name": "Vitral",
+  "author": "Ñandutí",
+  "description": "Vidrios de colores atravesados por la luz. Es un solo Voronoi: la celda da el color y el borde, el plomo.",
+  "group": "Hechos con nodos",
+  "order": 70
+}

@@ -1,0 +1,9 @@
+{
+  "id": "local-c81e5a37d2f6",
+  "name": "Yarará",
+  "author": "Ñandutí",
+  "description": "Una víbora que caza luciérnagas de noche y crece con cada una. Las anaranjadas valen cinco.\n\nFlechas: doblar. P: pausa. R: empezar de nuevo.\nSi nadie toca una tecla juega sola, y de fondo también.",
+  "group": "Juegos",
+  "order": 3,
+  "channels": { "buffer-a": ["A", "keyboard"], "buffer-b": ["A", "B"], "image": ["A", "B"] }
+}

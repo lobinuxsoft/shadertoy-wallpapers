@@ -322,6 +322,26 @@ mod tests {
         }
     }
 
+    /// Builds the scene of each shader in `EXAMPLES_DIR`, as the app saves it, next to its file:
+    /// `app/tests/examples/run.sh` writes there the ones that come with the app.
+    #[tokio::test]
+    #[ignore = "needs EXAMPLES_DIR"]
+    async fn examples_compile_with_qsb() {
+        let dir = PathBuf::from(std::env::var_os("EXAMPLES_DIR").expect("EXAMPLES_DIR"));
+        let mut built = 0;
+        for file in std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "json")) {
+            let shader: Shader = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+            crate::shadertoy::validate_id(&shader.id).unwrap();
+            let out = file.with_extension("");
+            fs::create_dir_all(&out).await.unwrap();
+            let scene = build_scene(&shader.program, &out, media::local_path).await.unwrap_or_else(|e| panic!("{}: {e}", shader.name));
+            fs::write(out.join("scene.json"), serde_json::to_vec(&scene).unwrap()).await.unwrap();
+            built += 1;
+        }
+        assert!(built > 0, "no examples in {}", dir.display());
+        println!("BUILT {built}");
+    }
+
     /// What the editor does: save, open again, change, save over it, and use it as wallpaper.
     #[tokio::test]
     async fn a_shader_from_the_editor_keeps_its_nodes() {
