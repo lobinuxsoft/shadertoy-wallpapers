@@ -20,8 +20,8 @@ export function About() {
       <Show when={open()}>
         <div class="about-backdrop" onClick={() => setOpen(false)}>
           <section class="about" role="dialog" aria-label="Acerca de" onClick={(e) => e.stopPropagation()}>
-            <h2>Shadertoy Wallpapers{version() ? ` ${version()}` : ""}</h2>
-            <p>Fondos animados para KDE Plasma a partir de shaders de Shadertoy.</p>
+            <h2>Ñandutí{version() ? ` ${version()}` : ""}</h2>
+            <p>Fondos animados para KDE Plasma a partir de shaders. Inspirado en Shadertoy.</p>
             <p>
               Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy. Shadertoy es de sus
               autores, Beautypi (Iñigo Quilez y Pol Jeremias).
@@ -32,9 +32,10 @@ export function About() {
             </p>
             <p>
               El código de la app es software libre bajo GPL-3.0-or-later, con partes portadas de
-              kde-shader-wallpaper (el detalle está en ATTRIBUTION.md).
+              kde-shader-wallpaper (el detalle está en ATTRIBUTION.md). Las tipografías son Unbounded y
+              Figtree, bajo la SIL Open Font License 1.1.
             </p>
-            <p class="muted">github.com/lobinuxsoft/shadertoy-wallpapers</p>
+            <p class="muted">github.com/lobinuxsoft/nanduti</p>
             <button class="primary" onClick={() => setOpen(false)}>Cerrar</button>
           </section>
         </div>

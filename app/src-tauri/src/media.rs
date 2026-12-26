@@ -66,7 +66,7 @@ async fn write(path: &Path, media: &str, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Keeps a picture the in-app browser already had, so the app does not download it again.
+/// Keeps a picture the user's browser already had, so the app does not download it again.
 /// Shadertoy names pictures by content, so one that is already cached is left alone.
 pub async fn seed(media: &str, bytes: &[u8]) -> Result<()> {
     if !media.starts_with("/media/a/") {

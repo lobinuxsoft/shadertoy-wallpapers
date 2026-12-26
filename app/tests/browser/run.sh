@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Runs the Shadertoy window's page script against a fake Shadertoy on localhost in WebKitGTK.
+# Runs the bookmark against a fake Shadertoy on localhost in WebKitGTK.
 # Needs python3-gi with WebKit2 4.1, and xvfb-run when there is no display.
 
 set -euo pipefail

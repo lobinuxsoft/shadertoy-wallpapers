@@ -1,13 +1,10 @@
-/// Every command gets an ACL permission so the Shadertoy window (a remote page) can be granted
-/// `browser_import` alone; the main window is granted the rest in capabilities/default.json.
+/// Every command gets an ACL permission; capabilities/default.json grants them to the main window
+/// only, and to no page from the web.
 const COMMANDS: &[&str] = &[
     "search_shaders",
     "save_shader",
     "import_json",
     "open_browser",
-    "browser_import",
-    "browser_log",
-    "browser_devtools",
     "add_picture",
     "add_cubemap",
     "media",

@@ -9,6 +9,8 @@ export default defineConfig({
   build: {
     outDir: process.env.LAYOUT_TEST_OUT ?? "dist",
     emptyOutDir: true,
+    // Next to index.html: the bundled styles look for their fonts and picture there.
+    assetsDir: "",
     modulePreload: false,
     target: "es2022",
     rollupOptions: { output: { format: "iife", codeSplitting: false } },

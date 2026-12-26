@@ -7,13 +7,12 @@
 // as older pages had it. Current pages keep their code inside a closure, so then it asks
 // Shadertoy for the shader the same way the page itself does when it opens (POST /shadertoy,
 // with the browser's own session), once, on the user's click. Pictures come from the browser
-// cache when they are there. If Shadertoy changes its page, this and
-// src-tauri/src/browser/inject.js are the two readers to adjust.
+// cache when they are there. If Shadertoy changes its page, this is the reader to adjust.
 //
 // Kept free of `//` comments inside the code: some browsers put a bookmark on one line.
 
 const SOURCE = `(async () => {
-  const say = (text) => alert("Shadertoy Wallpapers: " + text);
+  const say = (text) => alert("Ñandutí: " + text);
   try {
     const match = location.pathname.match(/^\\/(?:view|embed)\\/([A-Za-z0-9]{6})/);
     const onShadertoy = /(^|\\.)shadertoy\\.com$/.test(location.hostname) || window.__shadertoyWallpapersTest;

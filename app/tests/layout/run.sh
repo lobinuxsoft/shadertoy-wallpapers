@@ -19,6 +19,6 @@ for candidate in /usr/bin/python3 /usr/bin/python3.12; do
 done
 run=("$python" tests/layout/run_layout_test.py "$out/page" "${SHOTS:-$out/shots}")
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    run=(xvfb-run -a -s "-screen 0 1600x1200x24" "${run[@]}")
+    run=(xvfb-run -a -s "-screen 0 2560x1440x24" "${run[@]}")
 fi
 "${run[@]}"
