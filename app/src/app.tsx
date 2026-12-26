@@ -296,7 +296,9 @@ export default function App() {
       <header>
         <div class="brand">
           <img src={icon} alt="" width="36" height="36" />
-          <span>Shadertoy Wallpapers</span>
+          <div>
+            <span>Shadertoy Wallpapers</span>
+          </div>
         </div>
         <nav aria-label="Secciones">
           <button aria-pressed={tab() === "cache"} onClick={() => go("cache")}>Mis shaders</button>

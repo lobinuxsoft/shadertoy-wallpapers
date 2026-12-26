@@ -53,6 +53,9 @@ select { min-height: 34px; padding: 0 8px; border-radius: 8px; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px; }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: 12px; font: 500 15px Unbounded, system-ui, sans-serif; white-space: nowrap; }
 .brand img { display: block; }
+/* The name, and a short line under it when there is one. */
+.brand > div { display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
+.brand small { font: 500 12px/1.15 Figtree, system-ui, sans-serif; color: var(--muted); }
 nav { display: flex; flex-wrap: wrap; gap: 6px; }
 nav button, .ways button { border: 2px solid transparent; background: var(--veil); }
 button[aria-pressed="true"] { border-color: var(--sun); }
