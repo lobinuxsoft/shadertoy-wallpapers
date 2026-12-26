@@ -4,7 +4,7 @@
 // Buffer A, en texels (x, y desde abajo):
 //   0..7, 0       la partida (ver Game)
 //   0..63, 1..4   las cosas que se mueven, dos texels cada una: lugar y velocidad; clase, edad, dato y suerte
-//   0..95, 8..27  qué cosas tocan cada baldosa de 1 x 1
+//   0..95, 8..39  qué cosas tocan cada baldosa de 1 x 1
 
 const int FOES = 40, MINE = 24, THEIRS = 16, BURSTS = 17;
 const int SHOTS = FOES, BOLTS = FOES + MINE, FLASHES = BOLTS + THEIRS, THINGS = FLASHES + BURSTS;
@@ -70,9 +70,11 @@ float noise(vec2 p)
 mat2 spin(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
 // ------------------------------------------------------------------ pantalla
-// El mar mide 20 de alto; de ancho, lo que dé la pantalla.
-float halfWide(vec2 screen) { return clamp(10.0 * screen.x / screen.y, 5.2, 15.5); }
-float unitPixels(vec2 screen) { return min(screen.y / 20.0, screen.x / 10.4); }
+// El mar mide 20 de alto y de ancho lo que dé la pantalla; en una pantalla alta es más hondo.
+float unitPixels(vec2 screen) { return max(min(screen.y / 20.0, screen.x / 16.0), screen.y / 32.0); }
+float halfWide(vec2 screen) { return clamp(0.5 * screen.x / unitPixels(screen), 4.0, 15.5); }
+// Hasta dónde se ve. Cada pasada lo pone antes que nada.
+float surface = 20.0;
 vec2 toWorld(vec2 pixel, vec2 screen) { return vec2((pixel.x - 0.5 * screen.x) / unitPixels(screen), pixel.y / unitPixels(screen)); }
 
 // ------------------------------------------------------------------ cardumen
@@ -81,9 +83,9 @@ int kindOf(int i) { int row = i / 8; return row == 0 ? 3 : row < 3 ? 2 : 1; }
 vec2 slotOf(int i, float clock, float wide)
 {
     vec2 c = vec2(i % 8, i / 8);
-    float gap = min(2.35, (2.0 * wide - 3.0) / 8.5);
+    float gap = min(2.35, (2.0 * wide - 2.6) / 7.9);
     float breath = 1.0 + 0.07 * sin(clock * 0.9);
-    return vec2((c.x - 3.5) * gap * breath + 0.9 * sin(clock * 0.45), 17.6 - c.y * 1.85 * breath + 0.18 * sin(clock * 1.7 + c.x * 0.8));
+    return vec2((c.x - 3.5) * gap * breath + min(0.9, 0.09 * wide) * sin(clock * 0.45), surface - (surface > 21.0 ? 4.6 : 2.4) - c.y * 1.85 * breath + 0.18 * sin(clock * 1.7 + c.x * 0.8));
 }
 
 // Entran de a ocho, por turnos, dando una vuelta larga.
@@ -95,7 +97,7 @@ vec2 coming(int i, float age, float clock, float wide)
     float u = clamp((age - comingWait(i)) / comingFor(i), 0.0, 1.0), v = 1.0 - u;
     u = u * u * (3.0 - 2.0 * u) * 0.35 + u * 0.65; v = 1.0 - u;
     float s = (i / 8) % 2 == 0 ? 1.0 : -1.0;
-    vec2 a = vec2(s * (wide + 2.5), 8.0 + float(i / 8)), b = vec2(-s * wide * 1.15, 1.5), c = vec2(-s * wide * 0.95, 21.0);
+    vec2 a = vec2(s * (wide + 2.5), 8.0 + float(i / 8)), b = vec2(-s * wide * 1.15, 1.5), c = vec2(-s * wide * 0.95, surface + 1.0);
     return a * v * v * v + b * 3.0 * v * v * u + c * 3.0 * v * u * u + slotOf(i, clock, wide) * u * u * u;
 }
 float roundBox(vec2 p, vec2 size, float r) { vec2 q = abs(p) - size + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }

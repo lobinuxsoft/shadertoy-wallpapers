@@ -80,12 +80,12 @@ float dune(float x, float n) { return noise(vec2(x * 0.22 + n * 7.3, n)) * 1.6 +
 
 vec3 sea(vec2 p, Game g, float wide)
 {
-    float h = p.y / 20.0, t = iTime;
+    float h = p.y / surface, t = iTime;
     vec3 c = mix(vec3(0.004, 0.016, 0.045), vec3(0.010, 0.130, 0.215), smoothstep(-0.1, 1.15, h));
     c = mix(c, vec3(0.030, 0.255, 0.330), smoothstep(0.75, 1.35, h) * 0.8);
     c += vec3(0.05, 0.015, 0.09) * exp(-pow((h - 0.28) * 3.4, 2.0));
     // Rayos de luz desde la superficie.
-    float a = (p.x * 0.9 + 6.0) / (31.0 - p.y);
+    float a = (p.x * 0.9 + 6.0) / (surface + 11.0 - p.y);
     float rays = noise(vec2(a * 17.0 + t * 0.10, t * 0.13)) * noise(vec2(a * 39.0 - t * 0.14, 3.0 + t * 0.09));
     c += vec3(0.10, 0.42, 0.46) * smoothstep(0.12, 0.85, rays) * smoothstep(0.05, 1.05, h) * 0.75;
     // Plancton en tres distancias.
@@ -231,6 +231,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
 {
     vec2 screen = iResolution.xy;
     Game g = loadGame(iChannel0);
+    surface = screen.y / unitPixels(screen);
     float wide = halfWide(screen), aa = 0.8 / unitPixels(screen);
     vec2 still = toWorld(fragCoord, screen);
     vec2 p = still + g.shake * vec2(sin(g.clock * 73.0), cos(g.clock * 61.0)) * 0.5;
@@ -253,7 +254,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
     ivec2 t = ivec2(floor(p.x) + 16.0, floor(p.y));
     vec3 lights = vec3(0);
     vec4 front = vec4(0);
-    if (t.x >= 0 && t.x < 32 && t.y >= 0 && t.y < 20) for (int k = 0; k < 12; k++) {
+    if (t.x >= 0 && t.x < 32 && t.y >= 0 && t.y < 32) for (int k = 0; k < 12; k++) {
         int i = int(T(TILES + ivec2(3 * t.x + k / 4, t.y))[k & 3]) - 1;
         if (i < 0) break;
         vec4 o = PLACE(i), s = SHAPE(i);
@@ -281,8 +282,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
             float pulse = 1.0 + 0.18 * sin(s.y * 26.0);
             lights += tint * exp(-r * 6.0) * 1.1 * smoothstep(0.95, 0.5, r);
             front = mix(front, vec4(mix(vec3(1.0, 0.95, 0.88), tint, smoothstep(0.06, 0.20, r)), 1.0), smoothstep(0.23 * pulse + aa, 0.23 * pulse - aa, r));
-        } else {
-            // La criatura se deshace en chispas y burbujas.
+        } else if (s.y > 0.0) {
+            // La criatura se deshace en chispas y burbujas. En su primer cuadro las baldosas todavía no la tienen.
             float age = s.y, big = s.x > 8.5 ? 2.0 : 1.0;
             vec3 tint = s.x > 8.5 ? vec3(1.0, 0.55, 0.2) : tone(int(s.x));
             float out1 = big * 2.1 * (1.0 - exp(-4.5 * age));
@@ -320,15 +321,14 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
 
     // Números y vidas.
     vec3 ink = vec3(0.90, 1.0, 0.98), faint = vec3(0.42, 0.72, 0.74);
-    bool slim = wide < 9.0;
-    vec2 q = still - vec2(-wide * screen.x / screen.y / max(screen.x / screen.y, 1e-3) + 0.9, slim ? 19.1 : 18.6);
-    if (!slim) q = still - vec2(-0.5 * screen.x / unitPixels(screen) + 1.0, 18.7);
+    float half1 = 0.5 * screen.x / unitPixels(screen);
+    vec2 q = still - vec2(1.0 - half1, surface - 1.3);
     c = textured(c, faint, 0.36 * word(PUNTOS, 28, 6, q / 0.36), 0.026, aa);
     c = textured(c, ink, 0.86 * number(g.points, (q + vec2(0, 1.25)) / 0.86, false, false), 0.058, aa);
-    vec2 r = still - vec2(0.5 * screen.x / unitPixels(screen) - 2.9, slim ? 19.1 : 18.7);
+    vec2 r = still - vec2(half1 - 2.9, surface - 1.3);
     c = textured(c, faint, 0.36 * word(OLEADA, 10, 6, r / 0.36), 0.026, aa);
     c = textured(c, ink, 0.86 * number(g.wave, (r + vec2(0, 1.25)) / 0.86, false, false), 0.058, aa);
-    vec2 l = still - vec2(-0.5 * screen.x / unitPixels(screen) + 1.0, 0.75);
+    vec2 l = still - vec2(1.0 - half1, 0.75);
     int n = int(floor(l.x / 0.95 + 0.5));
     if (n >= 0 && n < g.lives - 1 && abs(l.y) < 0.6) { vec4 s = submarine((l - vec2(float(n) * 0.95, 0)) * 2.4, 0.0, 0.0); c = mix(c, s.rgb, s.a * 0.9); }
     if (g.gainAge < 0.9) {

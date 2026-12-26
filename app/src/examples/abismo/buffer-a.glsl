@@ -22,7 +22,7 @@ bool alive(vec4 shape) { return int(shape.z) != GONE; }
 // Cuántos tiros le pegan a la criatura i en este cuadro.
 int hitsOn(int i, vec4 p, vec4 s)
 {
-    if (!alive(s) || p.y > 19.6) return 0;
+    if (!alive(s) || p.y > surface - 0.4) return 0;
     int n = 0;
     for (int j = SHOTS; j < SHOTS + MINE; j++) if (SHAPE(j).x > 0.5 && meet(PLACE(j), p, bulk(kindOf(i)))) n++;
     return n;
@@ -39,7 +39,7 @@ float steer(Game g)
     float aim = 0.0, best = 1e9;
     for (int i = 0; i < FOES; i++) {
         vec4 s = SHAPE(i), p = PLACE(i);
-        if (!alive(s) || p.y > 19.0 || p.y < 3.5) continue;
+        if (!alive(s) || p.y > surface - 1.0 || p.y < 3.5) continue;
         float reach = (p.y - FLOOR_Y) / 27.0, x = p.x + p.z * reach;
         float cost = abs(x - g.x) + 0.35 * p.y + 4.0 * hash(vec2(i, floor(g.clock * 0.7)));
         if (cost < best && abs(x) < wide - 0.8) { best = cost; aim = x; }
@@ -196,7 +196,7 @@ void foe(int i, Game g, inout vec4 p, inout vec4 s)
         p.zw += (to - p.zw) * (1.0 - exp(-dt * 2.6));
         p.xy += p.zw * dt;
         p.x = clamp(p.x, -wide + 0.6, wide - 0.6);
-        if (p.y < -2.0) { p = vec4(slot.x, 22.0, 0, -3); s.z = float(BACK); s.w = 0.0; }
+        if (p.y < -2.0) { p = vec4(slot.x, surface + 2.0, 0, -3); s.z = float(BACK); s.w = 0.0; }
     } else {
         p.xy += (slot - p.xy) * (1.0 - exp(-dt * 2.8));
         p.zw = (p.xy - was) / max(dt, 1e-3);
@@ -213,10 +213,10 @@ void shot(int i, Game g, inout vec4 p, inout vec4 s)
     if (s.x < 0.5) return;
     for (int j = 0; j < FOES; j++) {
         vec4 q = SHAPE(j);
-        if (alive(q) && PLACE(j).y <= 19.6 && meet(p, PLACE(j), bulk(kindOf(j)))) { s = vec4(0); p = vec4(0, -9, 0, 0); return; }
+        if (alive(q) && PLACE(j).y <= surface - 0.4 && meet(p, PLACE(j), bulk(kindOf(j)))) { s = vec4(0); p = vec4(0, -9, 0, 0); return; }
     }
     p.xy += p.zw * dt; s.y += dt;
-    if (p.y > 21.0) { s = vec4(0); p = vec4(0, -9, 0, 0); }
+    if (p.y > surface + 1.0) { s = vec4(0); p = vec4(0, -9, 0, 0); }
 }
 
 void bolt(int i, Game g, inout vec4 p, inout vec4 s)
@@ -269,9 +269,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
 {
     ivec2 t = ivec2(fragCoord);
     fragColor = vec4(0);
-    if (t.x >= 96 || t.y >= 28) return;
+    if (t.x >= 96 || t.y >= 40) return;
     dt = clamp(iTimeDelta, 0.0, 0.1);
     wide = halfWide(iResolution.xy);
+    surface = iResolution.y / unitPixels(iResolution.xy);
     if (T(ivec2(0)).x != MAGIC || T(ivec2(4, 0)).xy != iResolution.xy) {
         if (t.y == 0 && t.x < 8) fragColor = saveGame(fresh(floor(mod(iDate.w * 7.0, 997.0)), true), t.x, iResolution.xy);
         return;
