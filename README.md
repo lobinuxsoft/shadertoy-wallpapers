@@ -23,7 +23,8 @@ mismos del cuadro anterior), la pestaña **Common**, **texturas**, **cubemaps**,
 (volúmenes), **videos**, el **buffer cubemap** (Cube A) y el **buffer de volumen** (Volume A). Un fondo no tiene teclado ni sonido, así
 que el **teclado** queda siempre sin teclas apretadas, y la **música**, el **micrófono** y la
 **cámara** quedan en silencio (canal negro), igual que en Shadertoy mientras no les das permiso. En
-la vista previa de la app el teclado sí responde, salvo mientras escribís en un campo de texto.
+la vista previa de la app el teclado sí responde, salvo mientras escribís en un campo de texto: si el
+shader lee el teclado, las flechas y el espacio van para él y no mueven la página.
 Volume A se dibuja con 64 vóxeles por lado: Shadertoy no publica su tamaño, y los shaders lo leen
 de `iResolution`, así que se adaptan.
 
@@ -91,6 +92,17 @@ Están en *Mis shaders* → *Ejemplos*, vienen con la app y andan sin conexión:
 - **Hechos con nodos:** Dunas, Encaje ñandutí, Aurora, Planeta, Lámpara de lava, Agua, Vitral, Túnel y
   Puntos. *Editar una copia* abre el grafo en el editor, para ver cómo está hecho o cambiarlo.
 - **Hechos con código:** Coral, una reacción-difusión con dos buffers que se leen entre sí.
+- **Juegos:** cuatro clásicos hechos enteros con shaders. De fondo se juegan solos. En la vista previa, apenas
+  tocás una tecla jugás vos, y si la dejás un rato siguen solos.
+
+| Juego | Qué es | Teclas |
+|---|---|---|
+| Tembleque | Bloques de gelatina que se aplastan, rebotan y revientan en gotas al completar filas | Flechas, Z gira al revés, Espacio suelta |
+| Abismo | Un submarino contra un cardumen luminoso, por oleadas | Flechas, Espacio dispara |
+| Yarará | Una víbora que caza luciérnagas y crece | Flechas |
+| Rompevitrales | Una pelota contra ventanas de vidrio de colores | Flechas, Espacio lanza |
+
+En todos, P pausa y R empieza de nuevo.
 
 *Usar de fondo* lo guarda en *Mis shaders* y lo aplica. El ejemplo queda siempre como vino: lo que cambies
 se guarda como un shader aparte.
@@ -408,6 +420,7 @@ app/tests/layout/run.sh                   # la ventana de la app en varios tama�
 app/tests/corpus/run.sh                   # cuántos shaders reales compilan con qsb y con el driver
 app/tests/graph/run.sh                    # editor por nodos: el GLSL que genera y el editor en uso
 app/tests/examples/run.sh                 # los ejemplos incluidos: sus archivos, qsb, driver y vista previa
+app/tests/games/run.sh                    # los juegos: sus reglas, jugados con teclas a 15, 30 y 60 FPS
 ```
 
 `app/tests/graph/run.sh` arma un grafo por cada nodo y cada opción (143), los compila con `qsb` y con el

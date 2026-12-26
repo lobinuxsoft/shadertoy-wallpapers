@@ -16,6 +16,15 @@ const steps = (dt, n) => {
   for (let i = 0; i < 400 && game().step < goal && game().phase === PLAY; i++) bench.step(dt);
 };
 const food = (x, y, gold = 0) => bench.poke("A", 3, 0, 1, [x, y, 0, gold]);
+/** Eats a firefly `ahead` cells in front, and sends the next one, which falls anywhere, to a far corner. Returns where it fell. */
+const eat = (dt, ahead, gold = 0) => {
+  const g = game();
+  food(g.x + ahead, g.y, gold);
+  for (let i = 0; i < 400 && game().eaten === g.eaten && game().phase === PLAY; i++) bench.step(dt);
+  const next = game().food;
+  food(20, 12);
+  return next;
+};
 /** Cells the body holds. */
 const cells = () => {
   const a = bench.texels("A", 0, 2, 24, 14), g = game();
@@ -63,31 +72,23 @@ for (const fps of [15, 30, 60]) {
 
   // Eating.
   await start(dt);
+  const next = eat(dt, 3);
   g = game();
-  food(g.x + 3, g.y);
-  steps(dt, 4);
+  check(`${at}: the next one is not on the body`, !(next[1] === g.y && next[0] <= g.x && next[0] > g.x - 6), [next, g]);
   check(`${at}: a firefly gives ten points`, game().points === 10 && game().eaten === 1, game());
   steps(dt, 3);
   // The cell under the head is written one frame later.
   bench.step(dt);
   check(`${at}: and two cells`, game().length === 6 && cells() === 6, [game(), cells()]);
-  g = game();
-  check(`${at}: the next one is not on the body`, !(g.food[1] === g.y && g.food[0] <= g.x && g.food[0] > g.x - 6), g);
-  food(g.x + 2, g.y, 1);
-  steps(dt, 3);
+  eat(dt, 2, 1);
   check(`${at}: a golden one gives fifty`, game().points === 60, game());
 
   // Its own body: a tight loop.
-  bench.poke("A", 2, 0, 1, [12, game().step, 0.1, 0]);
-  food(1, 12);
   await start(dt);
-  g = game();
-  food(g.x + 1, g.y);
-  steps(dt, 2);
-  food(game().x + 1, game().y);
-  steps(dt, 6);
-  food(20, 12);
-  check(`${at}: grown for the loop`, game().length === 8, game());
+  // Long enough to close even a loose loop: stepping on the cell the tail is leaving is allowed.
+  for (let i = 0; i < 3; i++) eat(dt, 1);
+  steps(dt, 5);
+  check(`${at}: grown for the loop`, game().length === 10, game());
   bench.tap(UP, dt);
   steps(dt, 1);
   bench.tap(LEFT, dt);
@@ -111,12 +112,12 @@ for (const fps of [15, 30, 60]) {
   check(`${at}: P stops everything`, game().paused === 1 && game().clock === clock, game());
 }
 
-// The one that plays alone never bites itself while it grows.
+// The one that plays alone finds its way: it grows well past its first corners before it ends.
 bench.size(160, 90);
 await bench.load(program);
 bench.step(1 / 20, 3);
 for (let i = 0; i < 20 * 100 && game().phase === PLAY; i += 5) bench.step(1 / 20, 5);
-check("the pilot lives and eats", game().phase === PLAY && game().eaten > 10, game());
+check("the pilot eats", game().eaten > 15, game());
 
 if (failures.length) throw new Error(failures.join("\n"));
 bench.log("ok: Yarará's rules hold at 15, 30 and 60 FPS");

@@ -14,40 +14,69 @@ bool body(ivec2 c, Game g)
 bool blocked(ivec2 c, Game g) { return c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y || body(c, g); }
 
 // ------------------------------------------------------------------ piloto
-// Un recorrido cerrado que pasa por todas las celdas. Siguiéndolo nunca se choca; corta camino
-// hacia la comida cuando el atajo no lo hace pasar por encima de su propia cola.
-int lap(ivec2 c)
-{
-    int w = size.x - 1;
-    if (c.x == 0) return size.y * w + size.y - 1 - c.y;
-    return c.y * w + ((c.y & 1) == 0 ? c.x - 1 : w - c.x);
-}
+// El claro como una lista de filas de bits, así inundarlo entero cuesta poco.
+int open1[24];
 
+// Un paso de inundación: lo alcanzado crece una celda para cada lado, sin entrar en lo ocupado.
+bool spread(inout int wet[24])
+{
+    int was = 0;
+    bool more = false;
+    for (int y = 0; y < size.y; y++) {
+        int me = wet[y], up = y + 1 < size.y ? wet[y + 1] : 0;
+        int now = (me | (me << 1) | (me >> 1) | was | up) & open1[y] | me;
+        more = more || now != me;
+        was = me;
+        wet[y] = now;
+    }
+    return more;
+}
+bool has(int rows[24], ivec2 c) { return c.y >= 0 && c.y < size.y && c.x >= 0 && c.x < size.x && ((rows[c.y] >> c.x) & 1) == 1; }
+
+// Va por el camino más corto a la comida, pero nunca a un lugar desde donde no llegue a su propia
+// cola: mientras pueda seguirla, siempre tiene salida.
 int choose(ivec2 from, int came, Game g)
 {
-    int all = size.x * size.y, here = lap(from);
-    // La cola: la celda ocupada más vieja.
-    int tail = here, oldest = 1 << 29;
-    for (int y = 0; y < size.y; y++) for (int x = 0; x < size.x; x++) {
-        int n = int(T(CELLS + ivec2(x, y)).x);
-        if (n > g.step1 + 1 - g.length1 && n > 0 && n < oldest) { oldest = n; tail = lap(ivec2(x, y)); }
+    ivec2 tail = from;
+    int oldest = 1 << 29;
+    for (int y = 0; y < size.y; y++) {
+        open1[y] = 0;
+        for (int x = 0; x < size.x; x++) {
+            int n = int(T(CELLS + ivec2(x, y)).x);
+            if (n > g.step1 + 1 - g.length1 && n > 0) { if (n < oldest) { oldest = n; tail = ivec2(x, y); } }
+            else open1[y] |= 1 << x;
+        }
     }
-    int room = (tail - here + all) % all, goal = (lap(g.food) - here + all) % all;
-    if (room == 0) room = all;
-    int best = -1, far = -1, spare = -1;
-    float airy = -1.0;
+    open1[from.y] &= ~(1 << from.x);
+
+    // A cuántos pasos de la comida queda cada salida.
+    int far[4] = int[4](999, 999, 999, 999), wet[24];
+    for (int y = 0; y < 24; y++) wet[y] = 0;
+    wet[g.food.y] = 1 << g.food.x;
+    for (int k = 0; k < 400; k++) {
+        for (int d = 0; d < 4; d++) if (far[d] == 999 && has(wet, from + way(d))) far[d] = k;
+        if (!spread(wet)) break;
+    }
+    int best = -1, low = 1000, spare = came, most = -1;
     for (int d = 0; d < 4; d++) {
-        if (d == ((came + 2) & 3)) continue;
         ivec2 c = from + way(d);
-        if (blocked(c, g)) continue;
-        int ahead = (lap(c) - here + all) % all;
-        bool safe = ahead == 1 || (ahead < room - g.owed - 4 && ahead <= goal && g.length1 < all / 2);
-        if (safe && ahead > far) { far = ahead; best = d; }
-        float free1 = 0.0;
-        for (int e = 0; e < 4; e++) if (!blocked(c + way(e), g)) free1 += 1.0;
-        if (free1 > airy) { airy = free1; spare = d; }
+        if (d == ((came + 2) & 3) || !has(open1, c)) continue;
+        for (int y = 0; y < 24; y++) wet[y] = 0;
+        wet[c.y] = 1 << c.x;
+        int room = 0;
+        bool out1 = false;
+        for (int k = 0; k < 400; k++) {
+            // Mientras le quede por crecer, la cola no se corre: tiene que quedar más lejos que eso.
+            if (!out1 && k > g.owed + (far[d] == 0 ? 3 : 0)) for (int e = 0; e < 4; e++) out1 = out1 || has(wet, tail + way(e));
+            if (!spread(wet)) { if (k <= g.owed) out1 = false; break; }
+        }
+        for (int y = 0; y < size.y; y++) for (int x = 0; x < size.x; x++) if (((wet[y] >> x) & 1) == 1) room++;
+        if (room > most) { most = room; spare = d; }
+        // Con la comida del otro lado del cuerpo, da vueltas cerca de la cola hasta que se abra.
+        int cost = far[d] < 999 ? far[d] : 500 - room / 4;
+        if (out1 && room > g.owed + 3 && cost < low) { low = cost; best = d; }
     }
-    return best >= 0 ? best : spare >= 0 ? spare : came;
+    return best >= 0 ? best : spare;
 }
 
 // ------------------------------------------------------------------ partida

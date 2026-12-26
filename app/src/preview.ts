@@ -119,6 +119,8 @@ export class Preview {
   private mouse = [0, 0, 0, 0];
   /** Shadertoy's keyboard texture: row 0 keys held, row 1 pressed this frame, row 2 toggles. */
   private keys = new Uint8Array(256 * 3);
+  /** The shader on show reads the keyboard, so arrows and space are its own while it has the focus. */
+  private playing = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     // WebKit says why it could not make a context only through this event.
@@ -153,6 +155,8 @@ export class Preview {
     });
     window.addEventListener("keydown", (e) => this.onKey(e, true));
     window.addEventListener("keyup", (e) => this.onKey(e, false));
+    // A key let go in another window never tells this one.
+    window.addEventListener("blur", () => this.keys.fill(0, 0, 256));
   }
 
   /**
@@ -206,6 +210,12 @@ export class Preview {
     this.keys.fill(0);
     this.start = this.last = performance.now();
     this.raf = requestAnimationFrame(this.draw);
+    this.playing = program.passes.some((p) => p.inputs.some((i) => i.kind === "keyboard"));
+    if (this.playing) {
+      // The focus goes to the picture, so the keys play at once instead of pressing the button that opened it.
+      this.canvas.tabIndex = 0;
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) this.canvas.focus({ preventScroll: true });
+    } else this.canvas.removeAttribute("tabindex");
     return null;
   }
 
@@ -260,6 +270,7 @@ export class Preview {
 
   private release() {
     const gl = this.gl;
+    this.playing = false;
     this.passes.forEach((p) => gl.deleteProgram(p.program));
     this.passes = [];
     this.buffers.forEach((b) => this.dropTarget(b));
@@ -633,6 +644,13 @@ ${main}`;
     const target = e.target as HTMLElement | null;
     if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     const code = e.keyCode & 255;
+    const button = !!target?.closest("button, a");
+    if (this.playing && down) {
+      // Space and Enter press the button that has the focus; they are not a move in a game too.
+      if (button && (code === 32 || code === 13)) return;
+      // Otherwise the page would scroll with every move.
+      if ((code === 32 || (code >= 37 && code <= 40)) && !e.ctrlKey && !e.altKey && !e.metaKey) e.preventDefault();
+    }
     if (down && !this.keys[code]) {
       this.keys[256 + code] = 255;
       this.keys[512 + code] ^= 255;

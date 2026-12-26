@@ -2,7 +2,7 @@
   "id": "local-7e3b1e90c4a1",
   "name": "Tembleque",
   "author": "Ñandutí",
-  "description": "Bloques de gelatina que se aplastan, rebotan y revientan en gotas al completar filas.",
+  "description": "Bloques de gelatina que se aplastan, rebotan y revientan en gotas al completar filas.\n\nFlechas: mover, girar (arriba) y bajar. Z gira al revés. Espacio: soltar. P: pausa. R: empezar de nuevo.\nSi nadie toca una tecla juega solo, y de fondo también.",
   "group": "Juegos",
   "order": 1,
   "channels": { "buffer-a": ["A", "keyboard"], "buffer-b": ["A"], "image": ["A", "B"] }

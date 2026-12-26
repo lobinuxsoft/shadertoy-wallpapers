@@ -57,6 +57,7 @@ class Bench {
     const event = new KeyboardEvent(down ? "keydown" : "keyup", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "keyCode", { value: code });
     (document.activeElement ?? document.body).dispatchEvent(event);
+    return event;
   }
 
   /** Presses a key for a few frames and lets it go. */

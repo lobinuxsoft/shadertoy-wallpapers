@@ -45,6 +45,7 @@ float bubbles(vec2 uv, float seed)
 
 vec2 best;         // distancia y cuerpo más cercanos
 float mark;        // lo que se guarda de ese cuerpo
+vec2 warmth;       // el calor de todas las celdas cercanas, según la distancia
 float ds[32];
 float bodies[32];
 int total;
@@ -58,8 +59,10 @@ void add(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, int links, float body, float ki
     if (dist < best.x) {
         best = vec2(dist, body);
         float bub = dist < -0.06 ? bubbles(uv, seed) : 0.0;
-        mark = kind + 16.0 * floor(clamp(heat, 0.0, 1.0) * 31.0) + 512.0 * floor(bub * 31.0);
+        mark = kind + 512.0 * floor(bub * 31.0);
     }
+    float w = exp(-9.0 * max(dist, -0.5));
+    warmth += vec2(heat, 1.0) * w;
 }
 
 // La pieza que sigue y la que cae.
@@ -81,7 +84,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
     vec2 aside = nextPlace(iResolution.xy);
     bool nextHere = abs(p.x - aside.x) < 2.6 && abs(p.y - aside.y) < 2.2;
     if (!nextHere && (p.x < -0.6 || p.x > float(COLS) + 0.6 || p.y < -0.6 || p.y > float(STORE) + 3.0)) return;
-    best = vec2(9.0, -1.0); mark = 0.0; total = 0;
+    best = vec2(9.0, -1.0); mark = 0.0; total = 0; warmth = vec2(0);
 
     if (nextHere) {
         vec2 off = g.next <= 2 ? vec2(0) : g.next == 8 ? vec2(0) : vec2(g.next == 9 ? -0.4 : 0.0, -0.4);
@@ -120,7 +123,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)
     // Las celdas de un mismo cuerpo se funden; las de otro solo se tocan.
     float d = best.x;
     for (int i = 0; i < total; i++) if (bodies[i] == best.y) d = soft(d, ds[i], 0.16);
-    fragColor.xy = vec2(d, mark);
+    float heat = warmth.y > 0.0 ? warmth.x / warmth.y : 0.0;
+    fragColor.xy = vec2(d, mark + 16.0 * floor(clamp(heat, 0.0, 1.0) * 31.0));
 
     // Las gotas que tocan esta baldosa, estiradas hacia donde van y fundidas entre sí.
     if (nextHere || g.blast > 6.0) return;
