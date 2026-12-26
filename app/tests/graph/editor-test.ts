@@ -176,7 +176,7 @@ async function useTheEditor() {
 
   // A number, dragged and typed, and one undo for the whole drag.
   const scale = await add("multiply");
-  await drag(center(scale?.querySelector("h4")), { x: center(nodes("output")[0]).x, y: center(nodes("output")[0]).y + 170 });
+  await drag(center(scale?.querySelector("h4")), { x: center(nodes("output")[0]).x + 330, y: center(nodes("output")[0]).y - 60 });
   await drag(center(pin(nodes("oneMinus")[0], "out:out")), center(pin(scale, "in:a")));
   await drag(center(pin(scale, "out:out")), center(pin(nodes("output")[0], "in:color")));
   const box = () => scale?.querySelector<HTMLInputElement>('.row.in:last-of-type input.number, .row.in input.number[aria-label="b"]');
@@ -279,6 +279,30 @@ async function useTheEditor() {
   await shows("the picture", [200, 100, 50]);
 }
 
+/** The shaders that come with the app: used as they are, edited as a copy. Leaves one more of each. */
+async function useExamples() {
+  const before = saved.size;
+  press("Mis shaders", "header button");
+  await until("Mis shaders opens on what was saved", () => $$(".list .card").length === before);
+  press("Ejemplos", ".ways button");
+  await until("the examples are listed", () => $$(".list .card").length >= 10);
+  const name = $(".list .card h3")?.textContent ?? "";
+  press("Usar de fondo", ".list .card button");
+  await until("an example is saved and used", () => saved.size === before + 1 && applied === [...saved.keys()].at(-1));
+  const example = [...saved.values()].at(-1);
+  check(example?.name === name && example.graph, `it was saved as ${example?.name}`);
+  press("Mis shaders", "header button");
+  await until("Mis shaders now has it", () => $$(".list .card").length === before + 1 && button("Editar una copia", ".card button"));
+  press("Editar una copia", ".card button");
+  await until("what was being edited is asked about, or the copy opens", () => $(".graph-ask") || $<HTMLInputElement>(".naming input")?.value === `${name} (copia)`);
+  if ($(".graph-ask")) press("Sí, descartar");
+  await until("editing it opens a copy", () => $<HTMLInputElement>(".naming input")?.value === `${name} (copia)` && nodes().length > 10);
+  check(!$(".graph-error"), "the copy has an error");
+  press("Guardar");
+  await until("the copy is another shader", () => saved.size === before + 2);
+  check(example === [...saved.values()].at(-2), "the example changed");
+}
+
 /** What a graph draws, as the lowest, highest and mean value of each channel. */
 async function drawSamples() {
   const canvas = document.createElement("canvas");
@@ -361,7 +385,9 @@ const run = async () => {
   let drawn = 0;
   try {
     await import("../../src/index.tsx");
+    await until("with nothing saved, the app opens on the examples and shows one", () => $$(".list .card").length >= 10 && $(".details h2")?.textContent === $(".list .card h3")?.textContent);
     await useTheEditor();
+    await useExamples();
     drawn = await drawSamples();
   } catch (e) {
     failures.push(`${e instanceof Error ? `${e.message}\n${e.stack}` : e}`);

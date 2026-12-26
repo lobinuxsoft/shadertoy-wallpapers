@@ -1,0 +1,8 @@
+{
+  "id": "local-543de459f95d",
+  "name": "Planeta",
+  "author": "Ñandutí",
+  "description": "Un planeta con mares, tierra y nubes que gira. La esfera sale de su altura en cada píxel, y con ella la luz y la deformación.",
+  "group": "Hechos con nodos",
+  "order": 40
+}
