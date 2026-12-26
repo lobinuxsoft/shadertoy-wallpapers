@@ -54,12 +54,12 @@ cada vez que se abre, si falta o si es de otra versión.
 
 ## Primeros pasos
 
-1. **Traé un shader.** La forma más simple es el marcador del navegador: en la pestaña
+1. **Traé un shader.** La forma más simple es el marcador del navegador: en *Traer un shader* →
    *Shadertoy*, arrastrá el enlace *Shadertoy → fondo* a la barra de marcadores de tu navegador.
    Con *Abrir Shadertoy* se abre el sitio en tu navegador predeterminado: entrá a un shader, tocá
    el marcador y se baja un archivo `<id>.shadertoy-wallpapers.json`. En la app, *Elegir archivo* y
    elegilo. Los otros caminos están en [Cómo traer un shader](#cómo-traer-un-shader).
-2. **Miralo en la vista previa.** El shader aparece a la derecha, con su nombre y su autor. Si
+2. **Miralo en la vista previa.** El shader aparece en el monitor, con su nombre y su autor. Si
    Shadertoy no dejó bajar alguna imagen del shader, elegí una tuya para ese canal (PNG o JPEG;
    para un cubemap, las seis caras juntas, nombradas en orden +X, -X, +Y, -Y, +Z, -Z).
 3. **Elegí cómo se dibuja:** en qué **pantallas** (la que ya tiene un shader lo dice), cuántos
@@ -78,8 +78,9 @@ que sobrevive a las actualizaciones). El lugar lo elige Plasma: en Wayland las a
 
 ## Mis shaders
 
-La pestaña *Mis shaders* lista lo que guardaste. Tocá uno para verlo en la vista previa; desde
-ahí, *Usar de fondo* lo aplica con las pantallas, FPS y resolución de arriba, y *Guardar de nuevo*
+*Mis shaders* lista lo que guardaste, y la app se abre ahí cuando ya hay alguno. Tocá uno para verlo
+en la vista previa (la primera vez, la app le saca la imagen de su tarjeta); *Usar de fondo* lo
+aplica con las pantallas, FPS y resolución de *En tu escritorio*, y *Guardar de nuevo*
 lo vuelve a compilar (sirve después de actualizar la app). *Borrar* pide confirmación y no borra un
 shader que esté de fondo en alguna pantalla; las imágenes que comparte con otro shader guardado
 quedan.
@@ -117,7 +118,7 @@ sistema. *Acerca de* muestra la versión que tenés.
 
 ## Cómo traer un shader
 
-No hace falta API key. Hay cuatro caminos:
+No hace falta API key. En *Traer un shader* hay cuatro caminos:
 
 - **Marcador en tu navegador** (pestaña *Shadertoy*, recomendado): arrastrás el enlace
   *Shadertoy → fondo* a la barra de marcadores. En la página de un shader en shadertoy.com lo

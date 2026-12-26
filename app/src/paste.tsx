@@ -222,7 +222,7 @@ export default function PasteForm(props: { onImported: (shader: Shader) => void;
         )}
       </Index>
 
-      <button type="submit">Ver en la vista previa</button>
+      <button type="submit" class="primary">Ver en la vista previa</button>
     </form>
   );
 }

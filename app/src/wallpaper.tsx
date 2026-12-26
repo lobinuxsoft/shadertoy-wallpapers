@@ -39,9 +39,34 @@ export const wallpaperChoice = () => ({ screens: chosen(), playback: { fps: fps(
 const toggle = (screen: number, on: boolean) =>
   setChosen((list) => (on ? [...new Set([...list, screen])].sort((a, b) => a - b) : list.filter((s) => s !== screen)));
 
+/** A row of options where the chosen one shows without opening anything. */
+function Choice(props: { name: string; values: number[]; value: number; text: (v: number) => string; onChoose: (v: number) => void }) {
+  return (
+    <fieldset class="choice">
+      <legend>{props.name}</legend>
+      <div class="segments">
+        <For each={props.values}>
+          {(v) => (
+            <label>
+              <input type="radio" name={props.name} checked={props.value === v} onChange={() => props.onChoose(v)} />
+              <span>{props.text(v)}</span>
+            </label>
+          )}
+        </For>
+      </div>
+    </fieldset>
+  );
+}
+
 export function WallpaperOptions() {
   return (
-    <div class="wallpaper-options">
+    <section class="wallpaper-options">
+      <div class="about-it">
+        <h3>En tu escritorio</h3>
+        <p class="muted">
+          Cada pantalla dibuja el shader por su cuenta. Con la resolución a la mitad cuesta cerca de la cuarta parte.
+        </p>
+      </div>
       <Show
         when={screens().length > 0}
         fallback={
@@ -51,52 +76,45 @@ export function WallpaperOptions() {
           </p>
         }
       >
-        <div class="row">
-          <span>Pantallas:</span>
-          <For each={screens()}>
-            {(s) => (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={chosen().includes(s.screen)}
-                  onChange={(e) => toggle(s.screen, e.currentTarget.checked)}
-                />
-                {s.screen + 1} · {Math.round(s.width)}×{Math.round(s.height)}
-                {s.ours ? " (ya tiene un shader)" : ""}
-              </label>
-            )}
-          </For>
-        </div>
+        <fieldset class="choice">
+          <legend>Pantallas</legend>
+          <div class="screens">
+            <For each={screens()}>
+              {(s) => (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={chosen().includes(s.screen)}
+                    onChange={(e) => toggle(s.screen, e.currentTarget.checked)}
+                  />
+                  {s.screen + 1} · {Math.round(s.width)}×{Math.round(s.height)}
+                  {s.ours ? " (ya tiene un shader)" : ""}
+                </label>
+              )}
+            </For>
+          </div>
+        </fieldset>
       </Show>
-      <div class="row">
-        <label>
-          FPS:{" "}
-          <select
-            value={fps()}
-            onChange={(e) => {
-              setFps(Number(e.currentTarget.value));
-              localStorage.setItem("wallpaper.fps", e.currentTarget.value);
-            }}
-          >
-            <For each={FPS}>{(v) => <option value={v}>{v}</option>}</For>
-          </select>
-        </label>
-        <label>
-          Resolución:{" "}
-          <select
-            value={scale()}
-            onChange={(e) => {
-              setScale(Number(e.currentTarget.value));
-              localStorage.setItem("wallpaper.scale", e.currentTarget.value);
-            }}
-          >
-            <For each={SCALES}>{(v) => <option value={v}>{v === 100 ? "completa" : `${v} %`}</option>}</For>
-          </select>
-        </label>
-      </div>
-      <p class="muted">
-        Cada pantalla dibuja el shader por su cuenta. Con la resolución a la mitad cuesta cerca de la cuarta parte.
-      </p>
-    </div>
+      <Choice
+        name="FPS"
+        values={FPS}
+        value={fps()}
+        text={String}
+        onChoose={(v) => {
+          setFps(v);
+          localStorage.setItem("wallpaper.fps", String(v));
+        }}
+      />
+      <Choice
+        name="Resolución"
+        values={SCALES}
+        value={scale()}
+        text={(v) => (v === 100 ? "Completa" : `${v} %`)}
+        onChoose={(v) => {
+          setScale(v);
+          localStorage.setItem("wallpaper.scale", String(v));
+        }}
+      />
+    </section>
   );
 }

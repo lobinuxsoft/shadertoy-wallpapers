@@ -58,6 +58,8 @@ mockIPC(
 /** Elements whose box leaves the window sideways, or text cut by its own box. */
 function problems(): string[] {
   const found: string[] = [];
+  for (const font of ["600 21px Unbounded", "15px Figtree"])
+    if (![...document.fonts].some((f) => f.status === "loaded" && font.includes(f.family.replace(/"/g, "")))) found.push(`${font} did not load`);
   const width = document.documentElement.clientWidth;
   // In a wide window the footer sits at the very bottom, with nothing empty under it.
   const footer = document.querySelector("footer")?.getBoundingClientRect();
@@ -73,7 +75,7 @@ function problems(): string[] {
       found.push(`${el.tagName.toLowerCase()}.${el.className} cuts its text`);
   }
   // Each screen checkbox sits right before its own text, on the same line.
-  for (const label of Array.from(document.querySelectorAll<HTMLElement>(".wallpaper-options label"))) {
+  for (const label of Array.from(document.querySelectorAll<HTMLElement>(".screens label"))) {
     const box = label.querySelector("input")?.getBoundingClientRect();
     const r = label.getBoundingClientRect();
     if (box && (box.left - r.left > 4 || r.width > 400)) found.push(`label "${label.textContent?.trim()}" is ${Math.round(r.width)}px wide, box at +${Math.round(box.left - r.left)}px`);
@@ -81,11 +83,15 @@ function problems(): string[] {
   return [...new Set(found)].slice(0, 12);
 }
 
+/** Presses the button that reads exactly `text`. */
+const press = (text: string, where = "button") =>
+  (Array.from(document.querySelectorAll<HTMLElement>(where)).find((b) => b.textContent?.trim() === text))?.click();
+
 const savedTab = params.get("tab") === "Mis shaders";
 void import("../../src/index.tsx");
 // Loads the file the bookmark saves, as the user does; the mocked backend answers with `shader`.
 const loadFile = () => {
-  const input = document.querySelector<HTMLInputElement>('.intro input[type="file"]');
+  const input = document.querySelector<HTMLInputElement>('.steps input[type="file"]');
   if (!input) return;
   const files = new DataTransfer();
   files.items.add(new File(["{}"], "abcdef.shadertoy-wallpapers.json", { type: "application/json" }));
@@ -93,15 +99,26 @@ const loadFile = () => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 // The Mis shaders case opens a saved shader from its card instead of importing one.
-if (!savedTab) setTimeout(loadFile, 400);
+if (!savedTab) {
+  setTimeout(() => press("Traer un shader", "header button"), 300);
+  setTimeout(loadFile, 400);
+}
+// The ways of bringing a shader sit inside their own section.
+const way = ["Pegar código", "Archivo", "Buscar (API)"].includes(params.get("tab") ?? "");
 setTimeout(() => {
-  if (params.get("tab")) (Array.from(document.querySelectorAll("header button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
+  if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
 if (params.get("tab") === "Error")
-  setTimeout(() => (Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Guardar") as HTMLElement | undefined)?.click(), 900);
+  setTimeout(() => press("Guardar"), 900);
 setTimeout(() => {
   const found = problems();
+  if (way && document.querySelector('.ways [aria-pressed="true"]')?.textContent !== params.get("tab"))
+    found.push(`${params.get("tab")} did not open`);
+  // In any window the main button is in sight without scrolling once a shader is chosen.
+  const main = document.querySelector(".title .primary")?.getBoundingClientRect();
+  if (window.innerWidth > 760 && !way && params.get("tab") !== "Acerca de" && (!main || main.bottom > window.innerHeight - 38))
+    found.push(`the main button ends at ${Math.round(main?.bottom ?? -1)}px in ${window.innerHeight}px`);
   if (!savedTab && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
   if (savedTab) {
     const title = document.querySelector(".details h2")?.textContent;
