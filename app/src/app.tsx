@@ -6,6 +6,9 @@ import { checkForUpdate, updateError, Updates } from "./updates";
 import { loadScreens, screensError, wallpaperChoice, WallpaperOptions } from "./wallpaper";
 import type { CachedShader, Input, Shader, ShaderRef } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
+import { GraphCanvas } from "./graph/canvas.tsx";
+import { blame } from "./graph/generate.ts";
+import { createEditor } from "./graph/state.ts";
 import PasteForm from "./paste";
 import { Preview } from "./preview";
 import { dropThumb, keepThumb, thumb } from "./thumbs";
@@ -13,9 +16,12 @@ import icon from "../src-tauri/icons/icon.svg";
 
 const PAGE = 12;
 
-/** The ways of bringing a shader; `cache` is the other section, Mis shaders. */
+/** The ways of bringing a shader; the other sections are Mis shaders and the node editor. */
 type Way = "shadertoy" | "paste" | "file" | "search";
-type Tab = Way | "cache";
+type Tab = Way | "cache" | "editor";
+
+/** How long the graph has to stay still before the preview compiles it again. */
+const LIVE_AFTER = 60;
 
 const WAYS: [Way, string][] = [
   ["shadertoy", "Shadertoy"],
@@ -50,9 +56,10 @@ export default function App() {
   let picked = false;
   const go = (next: Tab) => {
     picked = true;
-    if (next !== "cache") setWay(next);
+    if (next !== "cache" && next !== "editor") setWay(next);
     setTab(next);
   };
+  const bringing = () => tab() !== "cache" && tab() !== "editor";
   // The app opens on the collection once there is one, and on how to bring a shader before that.
   createEffect(() => {
     if (cached.state !== "ready" || picked) return;
@@ -104,6 +111,69 @@ export default function App() {
   });
   onCleanup(() => preview?.dispose());
 
+  const editor = createEditor();
+  /** What the preview shows of the editor's graph; empty when it shows something else. */
+  let live = "";
+  let liveRun = 0;
+  // The preview follows the graph: every change that alters the shader compiles it again.
+  createEffect(() => {
+    if (tab() !== "editor") return;
+    const { code, inputs, problems } = editor.generated();
+    const timer = setTimeout(() => void follow(), LIVE_AFTER);
+    onCleanup(() => clearTimeout(timer));
+    const follow = async () => {
+      const shader = editor.shader();
+      const first = live === "";
+      setSelected(shader);
+      const now = JSON.stringify([code, inputs]);
+      if (now === live || !preview) return;
+      if (problems.some((p) => p.error)) {
+        // What was there last stays while something is being fixed, if it was this shader's.
+        if (first) preview.clear();
+        if (first) setPreviewNote("El shader tiene un error: está marcado en el grafo.");
+        return;
+      }
+      const run = ++liveRun;
+      live = now;
+      let log: string | null;
+      try {
+        log = await preview.load(shader.program, api.media, !first);
+      } catch (e) {
+        log = String(e);
+      }
+      if (run !== liveRun) return;
+      editor.setCompileProblems(log ? blame(log, editor.generated().lines) : preview.missing.map((m) => ({ text: `No se pudo leer una imagen: ${m}`, error: false })));
+      if (!log) setPreviewNote("");
+      else if (first) setPreviewNote("El shader no compila: el nodo está marcado en el grafo.");
+    };
+  });
+
+  /** Another graph, or a new one, that waits for a yes to drop changes that are not saved. */
+  const [replacing, setReplacing] = createSignal<{ what: string; go: () => void } | null>(null);
+  const replaceGraph = (what: string, open: () => void) => {
+    const start = () => {
+      setReplacing(null);
+      live = "";
+      open();
+    };
+    go("editor");
+    if (editor.dirty()) setReplacing({ what, go: start });
+    else start();
+  };
+  const editSaved = (entry: CachedShader) =>
+    run(async () => {
+      // The one already open keeps what was changed in it.
+      if (editor.info.id === entry.id && editor.dirty()) return go("editor");
+      const shader = await api.cachedShader(entry.id);
+      replaceGraph(`abrir «${entry.name}»`, () => {
+        try {
+          editor.openSaved(shader);
+        } catch (e) {
+          fail(`No pude abrir «${entry.name}» en el editor: ${e instanceof Error ? e.message : e}.`);
+        }
+      });
+    }, entry);
+
   /** The saved shader whose deletion waits for a second press. */
   const [confirmDelete, setConfirmDelete] = createSignal<string | null>(null);
 
@@ -119,6 +189,7 @@ export default function App() {
     run(async () => {
       setConfirmDelete(null);
       await api.deleteShader(entry.id);
+      if (editor.info.id === entry.id) editor.markUnsaved();
       dropThumb(entry.id);
       await refreshCache();
       setStatus(`«${entry.name}» quedó borrado.`);
@@ -130,7 +201,7 @@ export default function App() {
     try {
       await task();
     } catch (e) {
-      fail(String(e), about && { id: about.id, summary: "" });
+      fail(e instanceof Error ? e.message : String(e), about && { id: about.id, summary: "" });
     } finally {
       setBusy(false);
     }
@@ -183,6 +254,8 @@ export default function App() {
   };
 
   const select = async (shader: Shader) => {
+    live = "";
+    liveRun++;
     setSelected(shader);
     setStatus(shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.` : "");
     if (!preview) {
@@ -214,11 +287,21 @@ export default function App() {
 
   const save = (apply: boolean) =>
     run(async () => {
-      const shader = selected();
+      const editing = tab() === "editor";
+      const shader = editing ? editor.shader() : selected();
       if (!shader) return;
+      if (editing) {
+        if (!shader.author) throw new Error("Poné tu nombre como autor: el fondo siempre lo muestra.");
+        if (editor.problems().some((p) => p.error)) throw new Error("El shader tiene un error: arreglalo antes de guardar.");
+      }
+      const made = editor.now();
       const entry = await api.saveShader(shader);
+      // From the cards' page too: it may be the same shader the editor has open.
+      if (editing || (shader.graph && editor.info.id === entry.id)) editor.markSaved(made);
+      if (editing) setSelected(shader);
       if (picture?.id === entry.id) keepThumb(entry.id, picture.data);
       await refreshCache();
+      if (editing) void takePicture(entry.id);
       if (apply) await applyEntry(entry);
       else setStatus(`«${entry.name}» quedó guardado.`);
     });
@@ -321,7 +404,8 @@ export default function App() {
         </div>
         <nav aria-label="Secciones">
           <button aria-pressed={tab() === "cache"} onClick={() => go("cache")}>Mis shaders</button>
-          <button aria-pressed={tab() !== "cache"} onClick={() => go(way())}>Traer un shader</button>
+          <button aria-pressed={bringing()} onClick={() => go(way())}>Traer<span> un shader</span></button>
+          <button aria-pressed={tab() === "editor"} onClick={() => go("editor")}>Crear<span> un shader</span></button>
         </nav>
         <Updates />
         <About onReport={report} />
@@ -331,9 +415,28 @@ export default function App() {
         <p class="notice">No encontré <code>qsb</code>: instalá Qt Shader Tools para poder guardar shaders.</p>
       </Show>
 
-      <main classList={{ pasting: tab() === "paste" }}>
-        <section class="list">
-          <Show when={tab() !== "cache"}>
+      <main classList={{ pasting: tab() === "paste", editing: tab() === "editor" }}>
+        <Show when={tab() === "editor"}>
+          <section class="graph-side">
+            <Show when={replacing()}>
+              {(next) => (
+                <p class="graph-ask">
+                  <span>«{editor.info.name.trim() || "Sin nombre"}» tiene cambios sin guardar. ¿Los descarto para {next().what}?</span>
+                  <button class="danger" onClick={() => next().go()}>Sí, descartar</button>
+                  <button onClick={() => setReplacing(null)}>No</button>
+                </p>
+              )}
+            </Show>
+            <GraphCanvas
+              editor={editor}
+              onError={fail}
+              onSave={() => save(false)}
+              onNew={() => replaceGraph("empezar uno nuevo", editor.startNew)}
+            />
+          </section>
+        </Show>
+        <section class="list" hidden={tab() === "editor"}>
+          <Show when={bringing()}>
             <h2>Traé un shader</h2>
             <div class="ways" role="group" aria-label="De dónde">
               <For each={WAYS}>
@@ -412,6 +515,7 @@ export default function App() {
                 <div class="intro">
                   <p class="muted">Todavía no guardaste ningún shader.</p>
                   <button class="primary" onClick={() => go(way())}>Traer un shader</button>
+                  <button onClick={() => go("editor")}>Crear un shader</button>
                 </div>
               }
             >
@@ -433,6 +537,11 @@ export default function App() {
                         <button onClick={(e) => { e.stopPropagation(); applyCached(entry); }} disabled={busy()}>
                           Usar de fondo
                         </button>
+                        <Show when={entry.graph}>
+                          <button onClick={(e) => { e.stopPropagation(); editSaved(entry); }} disabled={busy()}>
+                            Editar
+                          </button>
+                        </Show>
                         <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(entry.id); }} disabled={busy()}>
                           Borrar
                         </button>
@@ -464,7 +573,30 @@ export default function App() {
             </div>
           </div>
           <div class="details">
-            <Show when={selected()}>
+            <Show when={tab() === "editor"}>
+              <div class="title">
+                <div class="naming">
+                  <label>
+                    Nombre
+                    <input value={editor.info.name} placeholder="Sin nombre" onInput={(e) => editor.rename("name", e.currentTarget.value)} />
+                  </label>
+                  <label>
+                    Autor
+                    <input value={editor.info.author} placeholder="Tu nombre" onInput={(e) => editor.rename("author", e.currentTarget.value)} />
+                  </label>
+                </div>
+                <div class="actions">
+                  <button class="primary" disabled={busy() || !qsbOk()} onClick={() => save(true)}>
+                    Guardar y usar de fondo
+                  </button>
+                  <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>
+                    Guardar
+                  </button>
+                  <span class="muted state">{editor.dirty() ? "Tiene cambios sin guardar." : cached()?.some((e) => e.id === editor.info.id) ? "Está en Mis shaders." : ""}</span>
+                </div>
+              </div>
+            </Show>
+            <Show when={tab() !== "editor" && selected()}>
               {(shader) => (
                 <div class="title">
                   <div class="who">
@@ -494,6 +626,11 @@ export default function App() {
                         <button class="primary" disabled={busy()} onClick={() => applyCached(entry())}>
                           Usar de fondo
                         </button>
+                        <Show when={entry().graph}>
+                          <button disabled={busy()} onClick={() => editSaved(entry())}>
+                            Editar
+                          </button>
+                        </Show>
                         <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>
                           Guardar de nuevo
                         </button>
@@ -505,7 +642,7 @@ export default function App() {
               )}
             </Show>
             <WallpaperOptions />
-            <Show when={selected()}>
+            <Show when={tab() !== "editor" && selected()}>
               {(shader) => (
                 <>
                   <Show when={shader().description}>
@@ -562,6 +699,7 @@ function passSummary(shader: Shader) {
   if (inputs.some((i) => i.kind === "volume")) parts.push("volumen");
   if (inputs.some((i) => i.kind === "video")) parts.push("video");
   if (inputs.some((i) => i.kind === "keyboard")) parts.push("teclado");
+  if (shader.graph) parts.push("hecho en el editor");
   return parts.join(" · ");
 }
 

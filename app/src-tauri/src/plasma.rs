@@ -251,6 +251,7 @@ process.stdout.write(out.join("\n"));
             description: String::new(),
             url: "https://www.shadertoy.com/view/abc123".into(),
             scene: PathBuf::new(),
+            graph: false,
         }
     }
 

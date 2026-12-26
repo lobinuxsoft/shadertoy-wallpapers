@@ -155,11 +155,18 @@ export class Preview {
     window.addEventListener("keyup", (e) => this.onKey(e, false));
   }
 
-  /** Compiles every pass and loads its media. Resolves to the error log, or null. */
-  async load(program: Program, loadMedia: LoadMedia): Promise<string | null> {
+  /**
+   * Compiles every pass and loads its media. Resolves to the error log, or null. With `live`, as
+   * the editor changes a shader, time goes on from where it was, and one that does not compile
+   * leaves the last good one drawing.
+   */
+  async load(program: Program, loadMedia: LoadMedia, live = false): Promise<string | null> {
     const generation = ++this.generation;
-    this.stop();
-    this.release();
+    live &&= this.passes.length > 0;
+    if (!live) {
+      this.stop();
+      this.release();
+    }
 
     const compiled: CompiledPass[] = [];
     for (const pass of program.passes) {
@@ -182,6 +189,17 @@ export class Preview {
       return null;
     }
 
+    if (live) {
+      this.passes.forEach((p) => this.gl.deleteProgram(p.program));
+      this.passes = compiled;
+      const wanted = new Set(program.passes.flatMap((p) => p.inputs).map((i) => this.pictureKey(i)));
+      this.pictures.forEach((picture, key) => {
+        if (!wanted.has(key)) this.dropPicture(key, picture);
+      });
+      // Buffers start over, as they hold what the shader before them drew.
+      if (this.buffers.size || this.cube || this.volume || compiled.some((c) => c.pass.kind !== "image")) this.size = [0, 0];
+      return null;
+    }
     this.passes = compiled;
     this.size = [0, 0];
     this.frame = 0;
@@ -250,15 +268,17 @@ export class Preview {
     this.cube = null;
     this.dropTarget(this.volume);
     this.volume = null;
-    this.pictures.forEach((p) => {
-      gl.deleteTexture(p.texture);
-      if (p.video) {
-        p.video.pause();
-        p.video.removeAttribute("src");
-      }
-      if (p.url) URL.revokeObjectURL(p.url);
-    });
-    this.pictures.clear();
+    this.pictures.forEach((picture, key) => this.dropPicture(key, picture));
+  }
+
+  private dropPicture(key: string, picture: Picture) {
+    this.gl.deleteTexture(picture.texture);
+    if (picture.video) {
+      picture.video.pause();
+      picture.video.removeAttribute("src");
+    }
+    if (picture.url) URL.revokeObjectURL(picture.url);
+    this.pictures.delete(key);
   }
 
   private source(common: string, pass: Pass): string {
@@ -350,7 +370,8 @@ ${main}`;
   private async loadPictures(program: Program, loadMedia: LoadMedia, generation: number) {
     const wanted = new Map<string, Input>();
     for (const input of program.passes.flatMap((p) => p.inputs)) {
-      if (!input.media?.length) continue;
+      // One that is already there stays: a live change does not load the same picture again.
+      if (!input.media?.length || this.pictures.has(this.pictureKey(input))) continue;
       wanted.set(this.pictureKey(input), input);
     }
     this.missing = [];

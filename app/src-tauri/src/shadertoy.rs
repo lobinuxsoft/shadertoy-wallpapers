@@ -27,6 +27,10 @@ pub struct Shader {
     pub program: Description,
     /// Why this shader cannot be used as a wallpaper yet; `None` when it can.
     pub unsupported: Option<String>,
+    /// The nodes it was made with, for one made in the app's editor. Only the editor reads it
+    /// (app/src/graph/model.ts); here it is kept next to the shader as it came.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graph: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -206,6 +210,7 @@ pub(crate) fn from_raw(raw: RawShader) -> Result<Shader> {
         description: raw.info.description,
         program,
         unsupported,
+        graph: None,
     })
 }
 

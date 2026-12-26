@@ -37,6 +37,8 @@ export interface Shader {
   program: Program;
   /** Why it cannot be a wallpaper yet (keyboard, video, sound…), or null. */
   unsupported: string | null;
+  /** The nodes of one made in the editor, to be read with graph/model.ts's `parseGraph`. */
+  graph?: unknown;
 }
 
 export interface CachedShader {
@@ -46,6 +48,8 @@ export interface CachedShader {
   description: string;
   url: string;
   scene: string;
+  /** Made in the editor, so it can be opened there. */
+  graph: boolean;
 }
 
 export const searchShaders = (query: string, from: number, num: number) =>

@@ -86,9 +86,14 @@ function problems(): string[] {
   const footer = document.querySelector("footer")?.getBoundingClientRect();
   if (width > 760 && footer && Math.abs(footer.bottom - window.innerHeight) > 1)
     found.push(`footer ends at ${Math.round(footer.bottom)}px in a ${window.innerHeight}px window`);
+  // The smallest window the app allows still has the header on one line.
+  const header = document.querySelector("header")?.getBoundingClientRect();
+  if (width >= 800 && header && header.height > 80) found.push(`the header takes ${Math.round(header.height)}px`);
   if (document.documentElement.scrollWidth > width + 1) found.push(`page ${document.documentElement.scrollWidth}px wide in ${width}px`);
   for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
     const r = el.getBoundingClientRect();
+    // The canvas of the editor is a window over something bigger: what leaves it is cut there.
+    if (el.closest(".graph-canvas") && !el.classList.contains("graph-canvas")) continue;
     if (r.width === 0 || getComputedStyle(el).visibility === "hidden") continue;
     if (r.right > width + 1) found.push(`${el.tagName.toLowerCase()}.${el.className} ends at ${Math.round(r.right)}px`);
     const scrolls = /(auto|scroll)/.test(getComputedStyle(el).overflowX);
@@ -109,6 +114,8 @@ const press = (text: string, where = "button") =>
   (Array.from(document.querySelectorAll<HTMLElement>(where)).find((b) => b.textContent?.trim() === text))?.click();
 
 const savedTab = params.get("tab") === "Mis shaders";
+// The node editor, with its search and its shortcuts open too.
+const making = params.get("tab")?.startsWith("Crear un shader") ?? false;
 void import("../../src/index.tsx");
 // Loads the file the bookmark saves, as the user does; the mocked backend answers with `shader`.
 const loadFile = () => {
@@ -120,7 +127,7 @@ const loadFile = () => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 // The Mis shaders case opens a saved shader from its card instead of importing one.
-if (!savedTab) {
+if (!savedTab && !making) {
   setTimeout(() => press("Traer un shader", "header button"), 300);
   setTimeout(loadFile, 400);
 }
@@ -128,9 +135,12 @@ if (!savedTab) {
 const way = ["Pegar código", "Archivo", "Buscar (API)"].includes(params.get("tab") ?? "");
 setTimeout(() => {
   if (params.get("tab") === "Reportar sin error") press("Acerca de");
+  else if (making) press("Crear un shader", "header button");
   else if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
+if (params.get("tab")?.endsWith("buscar")) setTimeout(() => press("Agregar nodo", ".graph-tools button"), 1200);
+if (params.get("tab")?.endsWith("atajos")) setTimeout(() => press("Atajos", ".graph-tools button"), 1200);
 if (failing) setTimeout(() => press("Guardar"), 900);
 if (reporting) {
   setTimeout(() => press("Reportar un problema", failing ? "footer button" : ".about button"), 1100);
@@ -144,7 +154,29 @@ setTimeout(() => {
   const main = document.querySelector(".title .primary")?.getBoundingClientRect();
   if (window.innerWidth > 760 && !way && params.get("tab") !== "Acerca de" && (!main || main.bottom > window.innerHeight - 38))
     found.push(`the main button ends at ${Math.round(main?.bottom ?? -1)}px in ${window.innerHeight}px`);
-  if (!savedTab && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
+  if (making) {
+    const canvas = document.querySelector(".graph")?.getBoundingClientRect();
+    if (!canvas || canvas.width < 300 || canvas.height < 250) found.push(`the canvas is ${Math.round(canvas?.width ?? 0)}x${Math.round(canvas?.height ?? 0)}`);
+    else {
+      // Everything over the canvas stays inside it, and the whole graph is in sight.
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".graph-tools button, .graph-menu, .graph-help, .graph-canvas .node"))) {
+        const r = el.getBoundingClientRect();
+        if (r.left < canvas.left - 1 || r.right > canvas.right + 1 || r.top < canvas.top - 1 || r.bottom > canvas.bottom + 1)
+          found.push(`${el.className || el.textContent} leaves the canvas`);
+      }
+      const tools = document.querySelector(".graph-tools")?.lastElementChild?.getBoundingClientRect();
+      const first = Array.from(document.querySelectorAll(".node")).map((n) => n.getBoundingClientRect().top);
+      if (tools && Math.min(...first) < tools.bottom) found.push("the toolbar covers a node");
+    }
+    if (params.get("tab")?.endsWith("buscar") && !document.querySelector(".graph-menu")) found.push("the search did not open");
+    if (params.get("tab")?.endsWith("atajos") && !document.querySelector(".graph-help")) found.push("the shortcuts did not open");
+    // Text that does not fit its row in a node would run under its value.
+    for (const row of Array.from(document.querySelectorAll<HTMLElement>(".node .row"))) {
+      const [name, value] = [row.querySelector("span"), row.querySelector(".values")];
+      if (name && value && name.scrollWidth > name.clientWidth + 1) found.push(`"${name.textContent}" does not fit in its node`);
+    }
+  }
+  if (!savedTab && !making && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
   if (savedTab) {
     const title = document.querySelector(".details h2")?.textContent;
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);

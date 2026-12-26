@@ -76,7 +76,7 @@ pub async fn open(form: Form, report: &Report) -> Result<()> {
 
 fn about(shader: &About) -> String {
     let link = shadertoy::page_url(&shader.id);
-    let link = if link.is_empty() { "sin enlace a Shadertoy (código pegado o un archivo)".to_owned() } else { link };
+    let link = if link.is_empty() { "sin enlace a Shadertoy (código pegado, un archivo o el editor)".to_owned() } else { link };
     if shader.summary.is_empty() { link } else { format!("{link} ({})", shader.summary) }
 }
 
@@ -372,7 +372,7 @@ mod tests {
     fn a_shader_goes_by_its_link_only() {
         let shader = |id: &str, summary: &str| about(&About { id: id.into(), summary: summary.into() });
         assert_eq!(shader("NfVGDm", "3 pasadas"), "https://www.shadertoy.com/view/NfVGDm (3 pasadas)");
-        assert_eq!(shader("local-0123", ""), "sin enlace a Shadertoy (código pegado o un archivo)");
+        assert_eq!(shader("local-0123", ""), "sin enlace a Shadertoy (código pegado, un archivo o el editor)");
     }
 
     #[test]
