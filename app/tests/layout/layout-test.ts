@@ -73,7 +73,7 @@ function problems(): string[] {
       found.push(`${el.tagName.toLowerCase()}.${el.className} cuts its text`);
   }
   // Each screen checkbox sits right before its own text, on the same line.
-  for (const label of Array.from(document.querySelectorAll<HTMLElement>(".wallpaper-options label"))) {
+  for (const label of Array.from(document.querySelectorAll<HTMLElement>(".screens label"))) {
     const box = label.querySelector("input")?.getBoundingClientRect();
     const r = label.getBoundingClientRect();
     if (box && (box.left - r.left > 4 || r.width > 400)) found.push(`label "${label.textContent?.trim()}" is ${Math.round(r.width)}px wide, box at +${Math.round(box.left - r.left)}px`);
@@ -81,18 +81,31 @@ function problems(): string[] {
   return [...new Set(found)].slice(0, 12);
 }
 
+/** Presses the button that reads exactly `text`. */
+const press = (text: string, where = "button") =>
+  (Array.from(document.querySelectorAll<HTMLElement>(where)).find((b) => b.textContent?.trim() === text))?.click();
+
 const savedTab = params.get("tab") === "Mis shaders";
 void import("../../src/index.tsx");
 // The Mis shaders case opens a saved shader from its card instead of importing one.
 if (!savedTab) setTimeout(() => void emit("shader-imported", shader), 400);
+// The ways of bringing a shader sit inside their own section.
+const way = ["Pegar código", "Archivo", "Buscar (API)"].includes(params.get("tab") ?? "");
 setTimeout(() => {
-  if (params.get("tab")) (Array.from(document.querySelectorAll("header button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
+  if (way) press("Traer un shader", "header button");
+  if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
 if (params.get("tab") === "Error")
-  setTimeout(() => (Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Guardar") as HTMLElement | undefined)?.click(), 900);
+  setTimeout(() => press("Guardar"), 900);
 setTimeout(() => {
   const found = problems();
+  if (way && document.querySelector('.ways [aria-pressed="true"]')?.textContent !== params.get("tab"))
+    found.push(`${params.get("tab")} did not open`);
+  // In any window the main button is in sight without scrolling once a shader is chosen.
+  const main = document.querySelector(".title .primary")?.getBoundingClientRect();
+  if (window.innerWidth > 760 && !way && params.get("tab") !== "Acerca de" && (!main || main.bottom > window.innerHeight - 38))
+    found.push(`the main button ends at ${Math.round(main?.bottom ?? -1)}px in ${window.innerHeight}px`);
   if (savedTab) {
     const title = document.querySelector(".details h2")?.textContent;
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);

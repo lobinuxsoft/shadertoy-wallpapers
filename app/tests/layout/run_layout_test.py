@@ -20,7 +20,9 @@ from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
 page_dir, shots = (pathlib.Path(a).resolve() for a in sys.argv[1:3])
 shots.mkdir(parents=True, exist_ok=True)
-CASES = [(1280, 900, ""), (1000, 700, ""), (700, 900, ""), (1280, 900, "Mis shaders"), (700, 900, "Mis shaders"), (600, 600, "Acerca de"), (1229, 1180, "Error")]
+CASES = [(1280, 900, ""), (1000, 700, ""), (700, 900, ""), (1280, 900, "Mis shaders"), (700, 900, "Mis shaders"), (600, 600, "Acerca de"), (1229, 1180, "Error"),
+         (800, 560, ""), (1200, 800, ""), (1200, 800, "Pegar código"), (1200, 800, "Archivo"), (1200, 800, "Buscar (API)"),
+         (1920, 1080, ""), (1920, 1080, "Mis shaders"), (2560, 1440, "Mis shaders")]
 
 # A real window, so ImageMagick's `import` can take the screenshot from the X display.
 window = Gtk.Window()

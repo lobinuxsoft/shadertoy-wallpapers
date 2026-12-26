@@ -90,6 +90,9 @@ const samplerType = (input: Input) =>
       ? "sampler3D"
       : "sampler2D";
 
+/** Milliseconds a shader runs before its picture is taken: many start from black. */
+const PICTURE_AFTER = 2000;
+
 /** What the inputs a wallpaper cannot have hold: no key down, silence, no camera. */
 const BLANK_SIZES: Record<string, [number, number]> = { keyboard: [256, 3], audio: [512, 2], blank: [1, 1] };
 
@@ -111,6 +114,8 @@ export class Preview {
   private last = 0;
   private raf = 0;
   private generation = 0;
+  /** Waiting for a frame to copy; see `picture`. */
+  private wanted: ((picture: string | null) => void) | null = null;
   private mouse = [0, 0, 0, 0];
   /** Shadertoy's keyboard texture: row 0 keys held, row 1 pressed this frame, row 2 toggles. */
   private keys = new Uint8Array(256 * 3);
@@ -188,6 +193,25 @@ export class Preview {
 
   stop() {
     cancelAnimationFrame(this.raf);
+    this.wanted?.(null);
+    this.wanted = null;
+  }
+
+  /**
+   * A small JPEG (data URL) of what the shader shows a couple of seconds in, or null if another
+   * shader comes first. Copied right after a frame is drawn: later the canvas may be empty.
+   */
+  picture(): Promise<string | null> {
+    this.wanted?.(null);
+    return new Promise((resolve) => (this.wanted = resolve));
+  }
+
+  private copyPicture() {
+    const small = document.createElement("canvas");
+    small.width = 240;
+    small.height = 135;
+    small.getContext("2d")?.drawImage(this.canvas, 0, 0, small.width, small.height);
+    return small.toDataURL("image/jpeg", 0.8);
   }
 
   /** Stops drawing and drops the current shader, e.g. for one that cannot be previewed. */
@@ -691,6 +715,11 @@ ${main}`;
           gl.generateMipmap(gl.TEXTURE_2D);
         }
       }
+    }
+
+    if (this.wanted && now - this.start > PICTURE_AFTER) {
+      this.wanted(this.copyPicture());
+      this.wanted = null;
     }
 
     // "Pressed this frame" lasts one frame, as on Shadertoy.

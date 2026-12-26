@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
 import { About } from "./about";
@@ -8,16 +8,29 @@ import type { BrowserLog, CachedShader, Input, Shader } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
 import PasteForm from "./paste";
 import { Preview } from "./preview";
+import { dropThumb, keepThumb, thumb } from "./thumbs";
+import icon from "../src-tauri/icons/icon.svg";
 
 const PAGE = 12;
 
-type Tab = "shadertoy" | "paste" | "file" | "search" | "cache";
+/** The ways of bringing a shader; `cache` is the other section, Mis shaders. */
+type Way = "shadertoy" | "paste" | "file" | "search";
+type Tab = Way | "cache";
+
+const WAYS: [Way, string][] = [
+  ["shadertoy", "Shadertoy"],
+  ["paste", "Pegar código"],
+  ["file", "Archivo"],
+  ["search", "Buscar (API)"],
+];
 
 export default function App() {
   const [hasKey, { refetch: recheckKey }] = createResource(api.hasApiKey);
   const [qsbOk] = createResource(api.qsbAvailable);
   const [cached, { refetch: refreshCache }] = createResource(api.listCached);
   const [tab, setTab] = createSignal<Tab>("shadertoy");
+  /** The way Traer un shader goes back to. */
+  const [way, setWay] = createSignal<Way>("shadertoy");
   const [query, setQuery] = createSignal("");
   const [results, setResults] = createSignal<Shader[]>([]);
   /** Shaders brought from the Shadertoy window, a JSON file or the paste form. */
@@ -30,6 +43,20 @@ export default function App() {
   const [previewNote, setPreviewNote] = createSignal("Elegí un shader para verlo acá.");
   /** Errors from the Shadertoy window, newest first. */
   const [browserLog, setBrowserLog] = createSignal<BrowserLog[]>([]);
+
+  /** Whether a section was already picked, by the user or by the first look at the cache. */
+  let picked = false;
+  const go = (next: Tab) => {
+    picked = true;
+    if (next !== "cache") setWay(next);
+    setTab(next);
+  };
+  // The app opens on the collection once there is one, and on how to bring a shader before that.
+  createEffect(() => {
+    if (cached.state !== "ready" || picked) return;
+    if (cached().length) go("cache");
+    picked = true;
+  });
 
   let canvas!: HTMLCanvasElement;
   let preview: Preview | null = null;
@@ -73,7 +100,7 @@ export default function App() {
       setPreviewNote(`Sin vista previa: ${reason}`);
     }
     const unlisten = await listen<Shader>(api.IMPORTED, (event) => {
-      setTab("shadertoy");
+      go("shadertoy");
       bring(event.payload);
     });
     const unlistenLog = await listen<BrowserLog>(api.LOGGED, (event) => {
@@ -101,6 +128,7 @@ export default function App() {
     run(async () => {
       setConfirmDelete(null);
       await api.deleteShader(entry.id);
+      dropThumb(entry.id);
       await refreshCache();
       setStatus(`«${entry.name}» quedó borrado.`);
     });
@@ -141,6 +169,15 @@ export default function App() {
       if (page.length === 0) setStatus("No hay más resultados.");
     });
 
+  /** The picture of the shader in the preview, kept until it is saved. */
+  let picture: { id: string; data: string } | null = null;
+  const takePicture = async (id: string) => {
+    const data = await preview?.picture();
+    if (!data) return;
+    picture = { id, data };
+    if (cached()?.some((e) => e.id === id)) keepThumb(id, data);
+  };
+
   const select = async (shader: Shader) => {
     setSelected(shader);
     setStatus(shader.unsupported ? `«${shader.name}» no se puede usar de fondo todavía: ${shader.unsupported}.` : "");
@@ -165,6 +202,7 @@ export default function App() {
       if (!shader.unsupported) setStatus(`La vista previa no compila: ${log}`);
     } else {
       setPreviewNote("");
+      void takePicture(shader.id);
       if (preview.missing.length > 0 && !shader.unsupported)
         setStatus(`La vista previa dibuja sin ${preview.missing.join(", ")}: ese canal queda en negro. Podés elegir una imagen propia abajo.`);
     }
@@ -175,6 +213,7 @@ export default function App() {
       const shader = selected();
       if (!shader) return;
       const entry = await api.saveShader(shader);
+      if (picture?.id === entry.id) keepThumb(entry.id, picture.data);
       await refreshCache();
       if (apply) await applyEntry(entry);
       else setStatus(`«${entry.name}» quedó guardado.`);
@@ -258,57 +297,68 @@ export default function App() {
     </For>
   );
 
+  /** What was brought since the app opened, whichever way it came. */
+  const broughtList = () => (
+    <Show when={imported().length > 0}>
+      <h3>Recién traídos</h3>
+      {shaderList(imported, "")}
+    </Show>
+  );
+
   return (
     <div class="layout">
       <header>
-        <nav>
-          <button classList={{ active: tab() === "shadertoy" }} onClick={() => setTab("shadertoy")}>Shadertoy</button>
-          <button classList={{ active: tab() === "paste" }} onClick={() => setTab("paste")}>Pegar código</button>
-          <button classList={{ active: tab() === "file" }} onClick={() => setTab("file")}>Archivo</button>
-          <button classList={{ active: tab() === "search" }} onClick={() => setTab("search")}>Buscar (API)</button>
-          <button classList={{ active: tab() === "cache" }} onClick={() => setTab("cache")}>Mis shaders</button>
+        <div class="brand">
+          <img src={icon} alt="" width="36" height="36" />
+          <span>Shadertoy Wallpapers</span>
+        </div>
+        <nav aria-label="Secciones">
+          <button aria-pressed={tab() === "cache"} onClick={() => go("cache")}>Mis shaders</button>
+          <button aria-pressed={tab() !== "cache"} onClick={() => go(way())}>Traer un shader</button>
         </nav>
-        <Show when={tab() === "search" && hasKey()}>
-          <form onSubmit={(e) => { e.preventDefault(); search(0); }}>
-            <input placeholder="Buscá en Shadertoy…" value={query()} onInput={(e) => setQuery(e.currentTarget.value)} />
-            <button type="submit" disabled={busy()}>Buscar</button>
-          </form>
-        </Show>
         <Updates />
         <About />
       </header>
 
       <Show when={qsbOk() === false}>
-        <p class="warning">No encontré <code>qsb</code>: instalá Qt Shader Tools para poder guardar shaders.</p>
+        <p class="notice">No encontré <code>qsb</code>: instalá Qt Shader Tools para poder guardar shaders.</p>
       </Show>
 
-      <Show when={tab() === "search" && hasKey() === false}>
-        <ApiKeyForm onSaved={recheckKey} />
-      </Show>
-
-      <main>
+      <main classList={{ pasting: tab() === "paste" }}>
         <section class="list">
+          <Show when={tab() !== "cache"}>
+            <h2>Traé un shader</h2>
+            <div class="ways" role="group" aria-label="De dónde">
+              <For each={WAYS}>
+                {([id, name]) => (
+                  <button aria-pressed={tab() === id} onClick={() => go(id)}>{name}</button>
+                )}
+              </For>
+            </div>
+          </Show>
           <Show when={tab() === "shadertoy"}>
-            <div class="intro">
-              <h3>Desde tu navegador</h3>
-              <p>
-                Arrastrá este enlace a la barra de marcadores de tu navegador:{" "}
+            <ol class="steps">
+              <li>
+                <p>Arrastrá este marcador a la barra de tu navegador:</p>
                 <a class="bookmarklet" href={BOOKMARKLET} onClick={(e) => e.preventDefault()} draggable="true">
                   Shadertoy → fondo
                 </a>
-              </p>
-              <p class="muted">
-                Si no se deja arrastrar, tocá Copiar y creá un marcador a mano con eso como dirección.
-              </p>
-              <div class="actions">
+                <p class="muted">
+                  Si no se deja arrastrar, copialo y creá un marcador a mano con eso como dirección.
+                </p>
                 <button onClick={copyBookmarklet}>Copiar marcador</button>
-              </div>
-              <p>
-                Después, en la página de un shader de shadertoy.com, tocá el marcador: baja un archivo{" "}
-                <code>.shadertoy-wallpapers.json</code>. Cargalo acá y aparece con su vista previa.
-              </p>
-              <input type="file" accept=".json,application/json" onChange={(e) => importFile(e.currentTarget.files)} />
-            </div>
+              </li>
+              <li>
+                <p>
+                  En la página de un shader de shadertoy.com, tocá el marcador: baja un archivo{" "}
+                  <code>.shadertoy-wallpapers.json</code>.
+                </p>
+              </li>
+              <li>
+                <p>Cargalo acá y aparece con su vista previa:</p>
+                <input type="file" accept=".json,application/json" onChange={(e) => importFile(e.currentTarget.files)} />
+              </li>
+            </ol>
             <div class="intro">
               <h3>Ventana de Shadertoy en la app</h3>
               <p class="muted">
@@ -337,7 +387,7 @@ export default function App() {
                 </details>
               </Show>
             </div>
-            {shaderList(imported, "Todavía no trajiste ningún shader.")}
+            {broughtList()}
           </Show>
           <Show when={tab() === "paste"}>
             <PasteForm onImported={bring} onError={setStatus} />
@@ -350,13 +400,20 @@ export default function App() {
               </p>
               <input type="file" accept=".json,.txt,application/json" onChange={(e) => importFile(e.currentTarget.files)} />
             </div>
-            {shaderList(imported, "Todavía no importaste ningún shader.")}
+            {broughtList()}
           </Show>
           <Show when={tab() === "search"}>
+            <Show when={hasKey() === false}>
+              <ApiKeyForm onSaved={recheckKey} />
+            </Show>
             <Show when={hasKey()}>
+              <form class="search" onSubmit={(e) => { e.preventDefault(); search(0); }}>
+                <input placeholder="Buscá en Shadertoy…" value={query()} onInput={(e) => setQuery(e.currentTarget.value)} />
+                <button type="submit" class="primary" disabled={busy()}>Buscar</button>
+              </form>
               {shaderList(results, "Buscá algo para ver resultados.")}
               <Show when={results().length > 0}>
-                <div class="pager">
+                <div class="actions">
                   <button disabled={busy() || from() === 0} onClick={() => search(Math.max(0, from() - PAGE))}>Anterior</button>
                   <button disabled={busy()} onClick={() => search(from() + PAGE)}>Siguiente</button>
                 </div>
@@ -368,16 +425,27 @@ export default function App() {
             </p>
           </Show>
           <Show when={tab() === "cache"}>
-            <WallpaperOptions />
-            <For each={cached()} fallback={<p class="muted">Todavía no guardaste ningún shader.</p>}>
+            <h2>Mis shaders</h2>
+            <For
+              each={cached()}
+              fallback={
+                <div class="intro">
+                  <p class="muted">Todavía no guardaste ningún shader.</p>
+                  <button class="primary" onClick={() => go(way())}>Traer un shader</button>
+                </div>
+              }
+            >
               {(entry) => (
                 <article
-                  class="card"
+                  class="card saved"
                   classList={{ selected: selected()?.id === entry.id }}
                   onClick={() => showCached(entry)}
                 >
-                  <h3>{entry.name}</h3>
-                  <p class="author">por {entry.author}</p>
+                  <img class="thumb" src={thumb(entry.id) ?? icon} classList={{ none: !thumb(entry.id) }} alt="" />
+                  <div class="who">
+                    <h3>{entry.name}</h3>
+                    <p class="author">por {entry.author}</p>
+                  </div>
                   <Show
                     when={confirmDelete() === entry.id}
                     fallback={
@@ -406,77 +474,90 @@ export default function App() {
         </section>
 
         <section class="preview">
-          <div class="canvas">
-            <canvas ref={canvas} />
-            <Show when={previewNote()}>
-              <p class="note">{previewNote()}</p>
+          {/* The icon's monitor, as on the project's page. */}
+          <div class="screen">
+            <div class="canvas" classList={{ empty: !selected() }}>
+              <canvas ref={canvas} />
+              <Show when={previewNote()}>
+                <p class="note"><span>{previewNote()}</span></p>
+              </Show>
+            </div>
+          </div>
+          <div class="details">
+            <Show when={selected()}>
+              {(shader) => (
+                <div class="title">
+                  <div class="who">
+                    <h2>{shader().name}</h2>
+                    <p class="author">
+                      por {shader().author || "autor desconocido"}
+                      <Show when={shader().url}>
+                        {" · "}<span class="muted">{shader().url.replace(/^https:\/\/www\./, "")}</span>
+                      </Show>
+                    </p>
+                  </div>
+                  <Show
+                    when={savedEntry()}
+                    fallback={
+                      <div class="actions">
+                        <button class="primary" disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(true)}>
+                          Guardar y usar de fondo
+                        </button>
+                        <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
+                          Guardar
+                        </button>
+                      </div>
+                    }
+                  >
+                    {(entry) => (
+                      <div class="actions">
+                        <button class="primary" disabled={busy()} onClick={() => applyCached(entry())}>
+                          Usar de fondo
+                        </button>
+                        <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>
+                          Guardar de nuevo
+                        </button>
+                        <span class="muted">Ya está en Mis shaders.</span>
+                      </div>
+                    )}
+                  </Show>
+                </div>
+              )}
+            </Show>
+            <WallpaperOptions />
+            <Show when={selected()}>
+              {(shader) => (
+                <>
+                  <Show when={shader().description}>
+                    <p class="description">{shader().description}</p>
+                  </Show>
+                  <Show when={pictureInputs(shader()).length > 0}>
+                    <div class="pictures">
+                      <h3>Imágenes del shader</h3>
+                      <p class="muted">
+                        Si una imagen no se ve (Shadertoy no la dejó bajar), elegí una propia. Para un cubemap, elegí las seis
+                        caras juntas, nombradas en orden +X, -X, +Y, -Y, +Z, -Z.
+                      </p>
+                      <For each={pictureInputs(shader())}>
+                        {({ pass, input }) => (
+                          <label class="picture">
+                            {pass} · iChannel{input.channel} · {input.kind === "cubemap" ? "cubemap" : "imagen"}
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg"
+                              multiple={input.kind === "cubemap"}
+                              disabled={busy()}
+                              onChange={(e) => replacePictures(input, e.currentTarget.files)}
+                            />
+                          </label>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </>
+              )}
             </Show>
           </div>
-          <Show when={selected()}>
-            {(shader) => (
-              <div class="details">
-                <h2>{shader().name}</h2>
-                <p class="author">
-                  por {shader().author || "autor desconocido"}
-                  <Show when={shader().url}>
-                    {" · "}<span class="muted">{shader().url.replace(/^https:\/\/www\./, "")}</span>
-                  </Show>
-                </p>
-                <p class="description">{shader().description}</p>
-                <Show when={pictureInputs(shader()).length > 0}>
-                  <div class="pictures">
-                    <p class="muted">
-                      Si una imagen no se ve (Shadertoy no la dejó bajar), elegí una propia. Para un cubemap, elegí las seis
-                      caras juntas, nombradas en orden +X, -X, +Y, -Y, +Z, -Z.
-                    </p>
-                    <For each={pictureInputs(shader())}>
-                      {({ pass, input }) => (
-                        <label class="picture">
-                          {pass} · iChannel{input.channel} · {input.kind === "cubemap" ? "cubemap" : "imagen"}
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg"
-                            multiple={input.kind === "cubemap"}
-                            disabled={busy()}
-                            onChange={(e) => replacePictures(input, e.currentTarget.files)}
-                          />
-                        </label>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-                {/* On Mis shaders the list already shows these options. */}
-                <Show when={tab() !== "cache"}>
-                  <WallpaperOptions />
-                </Show>
-                <Show
-                  when={savedEntry()}
-                  fallback={
-                    <div class="actions">
-                      <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
-                        Guardar
-                      </button>
-                      <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(true)}>
-                        Guardar y usar de fondo
-                      </button>
-                    </div>
-                  }
-                >
-                  {(entry) => (
-                    <div class="actions">
-                      <button disabled={busy()} onClick={() => applyCached(entry())}>
-                        Usar de fondo
-                      </button>
-                      <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>
-                        Guardar de nuevo
-                      </button>
-                      <span class="muted">Ya está en Mis shaders.</span>
-                    </div>
-                  )}
-                </Show>
-              </div>
-            )}
-          </Show>
         </section>
       </main>
 
@@ -519,8 +600,8 @@ function ApiKeyForm(props: { onSaved: () => void }) {
         Si tenés API key de Shadertoy (shadertoy.com → tu perfil → Apps), pegala acá para buscar desde la app. Queda en el
         llavero del sistema, no en un archivo.
       </p>
-      <input type="password" autocomplete="off" value={key()} onInput={(e) => setKey(e.currentTarget.value)} />
-      <button type="submit">Guardar</button>
+      <input type="password" autocomplete="off" aria-label="API key" value={key()} onInput={(e) => setKey(e.currentTarget.value)} />
+      <button type="submit" class="primary">Guardar</button>
       <Show when={error()}>
         <p class="warning">{error()}</p>
       </Show>
