@@ -229,7 +229,7 @@ pub fn run() {
         eprintln!("could not write the app's desktop entry: {e}");
     }
     let result = setup(tauri::Builder::default())
-        .setup(|app| Ok(window::open(app)?))
+        .setup(|app| window::open(app))
         .run(tauri::generate_context!());
     if let Err(e) = result {
         eprintln!("failed to run the app: {e}");

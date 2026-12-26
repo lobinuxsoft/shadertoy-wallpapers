@@ -74,8 +74,8 @@ fn save(path: &Path, state: State) -> Result<()> {
 }
 
 /// Opens the main window, described in `tauri.conf.json` (with `create: false`, so that Tauri
-/// leaves it to this function).
-pub fn open<R: Runtime>(app: &App<R>) -> Result<()> {
+/// leaves it to this function). Meant for its `setup` hook, hence the error type.
+pub fn open<R: Runtime>(app: &App<R>) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let config = app.config().app.windows.iter().find(|w| w.label == LABEL).ok_or(tauri::Error::WindowNotFound)?;
     let path = path()?;
     let first = State { width: config.width as i32, height: config.height as i32, maximized: true, fullscreen: false };
