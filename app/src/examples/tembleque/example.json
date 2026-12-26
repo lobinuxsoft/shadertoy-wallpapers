@@ -1,0 +1,9 @@
+{
+  "id": "local-7e3b1e90c4a1",
+  "name": "Tembleque",
+  "author": "Ñandutí",
+  "description": "Bloques de gelatina que se aplastan, rebotan y revientan en gotas al completar filas.",
+  "group": "Juegos",
+  "order": 1,
+  "channels": { "buffer-a": ["A", "keyboard"], "buffer-b": ["A"], "image": ["A", "B"] }
+}
