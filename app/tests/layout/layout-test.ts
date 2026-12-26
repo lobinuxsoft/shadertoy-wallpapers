@@ -47,9 +47,30 @@ const params = new URLSearchParams(location.search);
 const qsbError = Array.from({ length: 4 }, (_, i) =>
   `ERROR: /home/someone/.local/share/shadertoy-wallpapers/shaders/NfVGDm/bufferA.frag:98: 'highp' : overloaded functions must have the same parameter precision qualifiers for argument ${i + 1}`,
 ).join("\n");
+// "Reportar" is that same case, and then reports it; "Reportar sin error", from Acerca de.
+const reporting = params.get("tab")?.startsWith("Reportar") ?? false;
+const failing = params.get("tab") === "Error" || params.get("tab") === "Reportar";
+/** What the page asked the backend to report, and what it then opened. */
+let asked: { error: string; shader: { id: string; summary: string } | null } | null = null;
+let opened: unknown = null;
 mockIPC(
-  (cmd) => {
-    if (cmd === "save_shader" && params.get("tab") === "Error") throw `qsb no pudo compilar el shader: Buffer A: Shader baking failed: ${qsbError}`;
+  (cmd, args) => {
+    if (cmd === "prepare_report") {
+      asked = args as unknown as typeof asked;
+      return {
+        error: asked?.error.replaceAll("/home/someone", "~"),
+        shader: asked?.shader ? `https://www.shadertoy.com/view/${asked.shader.id} (${asked.shader.summary})` : "",
+        system:
+          "Ñandutí 0.1.0 (AppImage)\nSistema: YaguareteOS 43\nPlasma: 6.8.4\nqsb: 6.12.1\n" +
+          "Gráfica: Navi 48 [Radeon RX 9070/9070 XT/9070 GRE] (1002:7550, amdgpu)\nEntorno: XDG_SESSION_TYPE=wayland, ve la GPU en /dev/dri",
+        cut: failing,
+      };
+    }
+    if (cmd === "open_report") {
+      opened = args;
+      throw "no pude abrir tu navegador (xdg-open: exit status: 3); entrá a github.com/lobinuxsoft/nanduti/issues a mano";
+    }
+    if (cmd === "save_shader" && failing) throw `qsb no pudo compilar el shader: Buffer A: Shader baking failed: ${qsbError}`;
     return cmd in answers ? answers[cmd] : null;
   },
   { shouldMockEvents: true },
@@ -106,11 +127,15 @@ if (!savedTab) {
 // The ways of bringing a shader sit inside their own section.
 const way = ["Pegar código", "Archivo", "Buscar (API)"].includes(params.get("tab") ?? "");
 setTimeout(() => {
-  if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
+  if (params.get("tab") === "Reportar sin error") press("Acerca de");
+  else if (params.get("tab")) press(params.get("tab") ?? "", way ? ".ways button" : "header button");
 }, 600);
 if (savedTab) setTimeout(() => document.querySelector<HTMLElement>(".list .card")?.click(), 900);
-if (params.get("tab") === "Error")
-  setTimeout(() => press("Guardar"), 900);
+if (failing) setTimeout(() => press("Guardar"), 900);
+if (reporting) {
+  setTimeout(() => press("Reportar un problema", failing ? "footer button" : ".about button"), 1100);
+  setTimeout(() => press("Abrir GitHub", ".report button"), 1300);
+}
 setTimeout(() => {
   const found = problems();
   if (way && document.querySelector('.ways [aria-pressed="true"]')?.textContent !== params.get("tab"))
@@ -130,6 +155,19 @@ setTimeout(() => {
     const text = document.querySelector("footer");
     if (!text?.textContent?.includes("argument 4")) found.push(`the save error is not in the footer: ${text?.textContent?.slice(0, 80)}`);
     else if (text.getBoundingClientRect().height < 60) found.push("the save error is squeezed into one line");
+  }
+  if (reporting) {
+    const dialog = document.querySelector(".report");
+    const text = dialog?.textContent ?? "";
+    const r = dialog?.getBoundingClientRect();
+    if (!dialog || !r) found.push("Reportar un problema opens nothing");
+    else if (r.bottom > window.innerHeight + 1 || r.top < -1) found.push(`the report runs ${Math.round(r.top)}..${Math.round(r.bottom)} in ${window.innerHeight}px`);
+    if (asked?.shader?.id !== shader.id) found.push(`the report is about ${asked?.shader?.id}`);
+    if (JSON.stringify(asked).includes("mainImage")) found.push("the report carries the shader's code");
+    if (failing !== text.includes("argument 4")) found.push(failing ? "the report lacks the error" : "the report has an error nobody saw");
+    if (failing !== text.includes("llega solo el principio")) found.push("the report does not say right whether it is cut");
+    if (!JSON.stringify(opened)?.includes("YaguareteOS 43")) found.push(`Abrir GitHub opened ${JSON.stringify(opened)}`);
+    if (!text.includes("Los datos los podés copiar de acá")) found.push("no way out when no browser opens");
   }
   if (params.get("tab") === "Acerca de") {
     const about = document.querySelector(".about");

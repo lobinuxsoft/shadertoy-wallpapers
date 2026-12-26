@@ -21,6 +21,7 @@ from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 page_dir, shots = (pathlib.Path(a).resolve() for a in sys.argv[1:3])
 shots.mkdir(parents=True, exist_ok=True)
 CASES = [(1280, 900, ""), (1000, 700, ""), (700, 900, ""), (1280, 900, "Mis shaders"), (700, 900, "Mis shaders"), (600, 600, "Acerca de"), (1229, 1180, "Error"),
+         (1200, 800, "Reportar"), (800, 560, "Reportar"), (700, 900, "Reportar"), (1200, 800, "Reportar sin error"),
          (800, 560, ""), (1200, 800, ""), (1200, 800, "Pegar código"), (1200, 800, "Archivo"), (1200, 800, "Buscar (API)"),
          (1920, 1080, ""), (1920, 1080, "Mis shaders"), (2560, 1440, "Mis shaders")]
 
@@ -79,4 +80,4 @@ for width, height, tab in CASES:
 if failures:
     print("\n".join(failures))
     sys.exit(1)
-print(f"ok: nothing spills out or overlaps in {len(CASES)} window sizes and tabs, Acerca de and a save error included; screenshots in {shots}")
+print(f"ok: nothing spills out or overlaps in {len(CASES)} window sizes and tabs, Acerca de, a save error and its report included; screenshots in {shots}")

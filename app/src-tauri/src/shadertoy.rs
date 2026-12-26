@@ -188,11 +188,16 @@ pub async fn search_shaders(client: &Client, key: &str, query: &str, from: u32, 
     join_all(ids.iter().map(|id| fetch(client, key, id))).await.into_iter().collect()
 }
 
+/// The shader's page; empty for one that has none (pasted code without a link).
+pub fn page_url(id: &str) -> String {
+    if is_remote_id(id) { format!("{SITE}/view/{id}") } else { String::new() }
+}
+
 pub(crate) fn from_raw(raw: RawShader) -> Result<Shader> {
     let (program, unsupported) = build(&raw.renderpass);
     let id = if raw.info.id.is_empty() { local_id(&raw.renderpass) } else { raw.info.id };
     validate_id(&id)?;
-    let url = if is_remote_id(&id) { format!("{SITE}/view/{id}") } else { String::new() };
+    let url = page_url(&id);
     Ok(Shader {
         name: if raw.info.name.trim().is_empty() { id.clone() } else { raw.info.name },
         id,

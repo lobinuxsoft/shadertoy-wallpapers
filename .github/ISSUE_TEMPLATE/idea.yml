@@ -1,0 +1,17 @@
+# The app opens this form too (app/src-tauri/src/report.rs): keep the file name.
+name: Proponer una idea
+description: Algo que te gustaría que Ñandutí haga, o que haga distinto.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué te gustaría?
+      description: Contá qué querés poder hacer y para qué te serviría.
+    validations:
+      required: true
+  - type: textarea
+    id: hoy
+    attributes:
+      label: ¿Cómo lo resolvés hoy?
+      description: Si hoy lo hacés de otra forma, o no se puede.

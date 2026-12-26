@@ -15,7 +15,8 @@ const stored = (key: string, fallback: number, allowed: number[]) => {
 
 const [screens, setScreens] = createSignal<api.Screen[]>([]);
 const [chosen, setChosen] = createSignal<number[]>([]);
-const [screensError, setScreensError] = createSignal("");
+/** Why Plasma did not say its screens; shown here and part of a report. */
+export const [screensError, setScreensError] = createSignal("");
 const [fps, setFps] = createSignal(stored("wallpaper.fps", 30, FPS));
 const [scale, setScale] = createSignal(stored("wallpaper.scale", 100, SCALES));
 
@@ -30,7 +31,7 @@ export async function loadScreens() {
     setChosen(known.length > 0 ? known : ours.length > 0 ? ours : list.slice(0, 1).map((s) => s.screen));
   } catch (e) {
     setScreens([]);
-    setScreensError(String(e));
+    setScreensError(`No pude preguntarle a Plasma por las pantallas: ${e}`);
   }
 }
 
@@ -71,7 +72,7 @@ export function WallpaperOptions() {
         when={screens().length > 0}
         fallback={
           <p class="muted">
-            {screensError() ? `No pude preguntarle a Plasma por las pantallas: ${screensError()}` : "Buscando pantallas…"}{" "}
+            {screensError() || "Buscando pantallas…"}{" "}
             <button onClick={loadScreens}>Volver a buscar</button>
           </p>
         }

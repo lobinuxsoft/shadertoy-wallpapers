@@ -9,12 +9,20 @@ import { createSignal, Show } from "solid-js";
 
 const [update, setUpdate] = createSignal<Update | null>(null);
 const [message, setMessage] = createSignal("");
+/** The last check or update the user asked for failed: why, for a report. */
+export const [updateError, setUpdateError] = createSignal("");
 const [working, setWorking] = createSignal(false);
 const [mode, setMode] = createSignal<"self" | "system">("self");
+
+const fail = (text: string) => {
+  setMessage(text);
+  setUpdateError(text);
+};
 
 /** Looks for a newer release; `quiet` keeps "no hay" and errors out of sight (the start check). */
 export async function checkForUpdate(quiet: boolean) {
   setWorking(true);
+  setUpdateError("");
   try {
     setMode(await invoke<"self" | "system">("update_mode"));
     const found = await check();
@@ -22,7 +30,7 @@ export async function checkForUpdate(quiet: boolean) {
     if (!found && !quiet) setMessage("Tenés la última versión.");
     if (found) setMessage("");
   } catch (e) {
-    if (!quiet) setMessage(`No pude buscar actualizaciones: ${e}`);
+    if (!quiet) fail(`No pude buscar actualizaciones: ${e}`);
   } finally {
     setWorking(false);
   }
@@ -32,13 +40,14 @@ async function install() {
   const found = update();
   if (!found) return;
   setWorking(true);
+  setUpdateError("");
   try {
     setMessage(`Bajando la versión ${found.version}…`);
     await found.downloadAndInstall();
     setMessage("Listo, reiniciando la app…");
     await relaunch();
   } catch (e) {
-    setMessage(`No se pudo actualizar: ${e}`);
+    fail(`No se pudo actualizar: ${e}`);
   } finally {
     setWorking(false);
   }
