@@ -1,0 +1,8 @@
+{
+  "id": "local-51f1fd096f0f",
+  "name": "Agua",
+  "author": "Ñandutí",
+  "description": "La luz en el fondo de una pileta: dos Voronoi que se mueven a distinto ritmo, con la coordenada ondulada por un ruido.",
+  "group": "Hechos con nodos",
+  "order": 60
+}

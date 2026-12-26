@@ -6,6 +6,7 @@ import { checkForUpdate, updateError, Updates } from "./updates";
 import { loadScreens, screensError, wallpaperChoice, WallpaperOptions } from "./wallpaper";
 import type { CachedShader, Input, Shader, ShaderRef } from "./api";
 import { BOOKMARKLET } from "./bookmarklet";
+import { EXAMPLE_GROUPS, EXAMPLES, exampleOf } from "./examples/index.ts";
 import { GraphCanvas } from "./graph/canvas.tsx";
 import { blame } from "./graph/generate.ts";
 import { createEditor } from "./graph/state.ts";
@@ -18,7 +19,7 @@ const PAGE = 12;
 
 /** The ways of bringing a shader; the other sections are Mis shaders and the node editor. */
 type Way = "shadertoy" | "paste" | "file" | "search";
-type Tab = Way | "cache" | "editor";
+type Tab = Way | "cache" | "examples" | "editor";
 
 /** How long the graph has to stay still before the preview compiles it again. */
 const LIVE_AFTER = 60;
@@ -34,9 +35,11 @@ export default function App() {
   const [hasKey, { refetch: recheckKey }] = createResource(api.hasApiKey);
   const [qsbOk] = createResource(api.qsbAvailable);
   const [cached, { refetch: refreshCache }] = createResource(api.listCached);
-  const [tab, setTab] = createSignal<Tab>("shadertoy");
+  const [tab, setTab] = createSignal<Tab>("cache");
   /** The way Traer un shader goes back to. */
   const [way, setWay] = createSignal<Way>("shadertoy");
+  /** The side Mis shaders goes back to: what was saved, or what comes with the app. */
+  const [shelf, setShelf] = createSignal<"cache" | "examples">("cache");
   const [query, setQuery] = createSignal("");
   const [results, setResults] = createSignal<Shader[]>([]);
   /** Shaders brought from a JSON file (the bookmark's included) or the paste form. */
@@ -56,15 +59,17 @@ export default function App() {
   let picked = false;
   const go = (next: Tab) => {
     picked = true;
-    if (next !== "cache" && next !== "editor") setWay(next);
+    if (next === "cache" || next === "examples") setShelf(next);
+    else if (next !== "editor") setWay(next);
     setTab(next);
   };
-  const bringing = () => tab() !== "cache" && tab() !== "editor";
-  // The app opens on the collection once there is one, and on how to bring a shader before that.
+  const collection = () => tab() === "cache" || tab() === "examples";
+  const bringing = () => !collection() && tab() !== "editor";
+  // The app opens on the collection once there is one, and on the examples before that.
   createEffect(() => {
     if (cached.state !== "ready" || picked) return;
-    if (cached().length) go("cache");
-    picked = true;
+    go(cached().length ? "cache" : "examples");
+    if (!cached().length && preview) void select(EXAMPLES[0].shader);
   });
 
   let canvas!: HTMLCanvasElement;
@@ -164,6 +169,8 @@ export default function App() {
     run(async () => {
       // The one already open keeps what was changed in it.
       if (editor.info.id === entry.id && editor.dirty()) return go("editor");
+      const example = exampleOf(entry.id);
+      if (example) return editExample(example.shader);
       const shader = await api.cachedShader(entry.id);
       replaceGraph(`abrir «${entry.name}»`, () => {
         try {
@@ -173,6 +180,19 @@ export default function App() {
         }
       });
     }, entry);
+
+  /** Opens a copy: the example itself stays as it came, also where it is already saved. */
+  const editExample = (shader: Shader) => replaceGraph(`abrir una copia de «${shader.name}»`, () => editor.openCopy(shader));
+
+  const editLabel = (id: string) => (exampleOf(id) ? "Editar una copia" : "Editar");
+
+  const applyExample = (shader: Shader) =>
+    run(async () => {
+      const entry = await api.saveShader(shader);
+      setShelf("cache");
+      await refreshCache();
+      await applyEntry(entry);
+    }, shader);
 
   /** The saved shader whose deletion waits for a second press. */
   const [confirmDelete, setConfirmDelete] = createSignal<string | null>(null);
@@ -195,7 +215,7 @@ export default function App() {
       setStatus(`«${entry.name}» quedó borrado.`);
     }, entry);
 
-  const run = async (task: () => Promise<void>, about?: CachedShader) => {
+  const run = async (task: () => Promise<void>, about?: { id: string }) => {
     setBusy(true);
     setStatus("");
     try {
@@ -212,6 +232,8 @@ export default function App() {
     setImported((list) => [shader, ...list.filter((s) => s.id !== shader.id)]);
     select(shader);
   };
+
+  const pictureOf = (id: string) => thumb(id) ?? exampleOf(id)?.picture;
 
   /** Shows a saved shader in the preview, with its passes read back from the cache. */
   const showCached = (entry: CachedShader) =>
@@ -296,6 +318,8 @@ export default function App() {
       }
       const made = editor.now();
       const entry = await api.saveShader(shader);
+      // The next look at Mis shaders is for this one.
+      setShelf("cache");
       // From the cards' page too: it may be the same shader the editor has open.
       if (editing || (shader.graph && editor.info.id === entry.id)) editor.markSaved(made);
       if (editing) setSelected(shader);
@@ -403,7 +427,7 @@ export default function App() {
           </div>
         </div>
         <nav aria-label="Secciones">
-          <button aria-pressed={tab() === "cache"} onClick={() => go("cache")}>Mis shaders</button>
+          <button aria-pressed={collection()} onClick={() => go(shelf())}>Mis shaders</button>
           <button aria-pressed={bringing()} onClick={() => go(way())}>Traer<span> un shader</span></button>
           <button aria-pressed={tab() === "editor"} onClick={() => go("editor")}>Crear<span> un shader</span></button>
         </nav>
@@ -507,16 +531,54 @@ export default function App() {
               código o cargá un archivo.
             </p>
           </Show>
-          <Show when={tab() === "cache"}>
+          <Show when={collection()}>
             <h2>Mis shaders</h2>
+            <div class="ways" role="group" aria-label="Cuáles">
+              <button aria-pressed={tab() === "cache"} onClick={() => go("cache")}>Guardados</button>
+              <button aria-pressed={tab() === "examples"} onClick={() => go("examples")}>Ejemplos</button>
+            </div>
+          </Show>
+          <Show when={tab() === "examples"}>
+            <p class="muted">Vienen con la app. Usalos como están, o editá una copia y hacela tuya.</p>
+            <For each={EXAMPLE_GROUPS}>
+              {(group) => (
+                <>
+                  <h3 class="group">{group}</h3>
+                  <For each={EXAMPLES.filter((e) => e.group === group)}>
+                    {({ shader, picture }) => (
+                      <article class="card saved" classList={{ selected: selected()?.id === shader.id }} onClick={() => select(shader)}>
+                        <img class="thumb" src={picture || icon} classList={{ none: !picture }} alt="" />
+                        <div class="who">
+                          <h3>{shader.name}</h3>
+                          <p class="author">por {shader.author}</p>
+                        </div>
+                        <div class="actions">
+                          <button onClick={(e) => { e.stopPropagation(); applyExample(shader); }} disabled={busy() || !qsbOk()}>
+                            Usar de fondo
+                          </button>
+                          <Show when={shader.graph}>
+                            <button onClick={(e) => { e.stopPropagation(); editExample(shader); }}>Editar una copia</button>
+                          </Show>
+                        </div>
+                      </article>
+                    )}
+                  </For>
+                </>
+              )}
+            </For>
+          </Show>
+          <Show when={tab() === "cache"}>
             <For
               each={cached()}
               fallback={
-                <div class="intro">
-                  <p class="muted">Todavía no guardaste ningún shader.</p>
-                  <button class="primary" onClick={() => go(way())}>Traer un shader</button>
-                  <button onClick={() => go("editor")}>Crear un shader</button>
-                </div>
+                <Show when={cached()}>
+                  <div class="intro">
+                    <p class="muted">Todavía no guardaste ningún shader.</p>
+                    <button class="primary" onClick={() => go("examples")}>Ver los ejemplos</button>
+                    <button onClick={() => go(way())}>Traer un shader</button>
+                    <button onClick={() => go("editor")}>Crear un shader</button>
+                  </div>
+                </Show>
               }
             >
               {(entry) => (
@@ -525,7 +587,7 @@ export default function App() {
                   classList={{ selected: selected()?.id === entry.id }}
                   onClick={() => showCached(entry)}
                 >
-                  <img class="thumb" src={thumb(entry.id) ?? icon} classList={{ none: !thumb(entry.id) }} alt="" />
+                  <img class="thumb" src={pictureOf(entry.id) ?? icon} classList={{ none: !pictureOf(entry.id) }} alt="" />
                   <div class="who">
                     <h3>{entry.name}</h3>
                     <p class="author">por {entry.author}</p>
@@ -539,7 +601,7 @@ export default function App() {
                         </button>
                         <Show when={entry.graph}>
                           <button onClick={(e) => { e.stopPropagation(); editSaved(entry); }} disabled={busy()}>
-                            Editar
+                            {editLabel(entry.id)}
                           </button>
                         </Show>
                         <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(entry.id); }} disabled={busy()}>
@@ -618,6 +680,9 @@ export default function App() {
                         <button disabled={busy() || !qsbOk() || !!shader().unsupported} onClick={() => save(false)}>
                           Guardar
                         </button>
+                        <Show when={shader().graph}>
+                          <button onClick={() => editExample(shader())}>Editar una copia</button>
+                        </Show>
                       </div>
                     }
                   >
@@ -628,7 +693,7 @@ export default function App() {
                         </button>
                         <Show when={entry().graph}>
                           <button disabled={busy()} onClick={() => editSaved(entry())}>
-                            Editar
+                            {editLabel(entry().id)}
                           </button>
                         </Show>
                         <button disabled={busy() || !qsbOk()} onClick={() => save(false)}>

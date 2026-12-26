@@ -1,0 +1,8 @@
+{
+  "id": "local-927bef511a3b",
+  "name": "Puntos",
+  "author": "Ñandutí",
+  "description": "Una pared de luces que laten en ondas. La parte entera de la coordenada dice qué punto es, y la decimal lo dibuja.",
+  "group": "Hechos con nodos",
+  "order": 90
+}
