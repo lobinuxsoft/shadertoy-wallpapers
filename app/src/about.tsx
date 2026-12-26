@@ -20,8 +20,8 @@ export function About() {
       <Show when={open()}>
         <div class="about-backdrop" onClick={() => setOpen(false)}>
           <section class="about" role="dialog" aria-label="Acerca de" onClick={(e) => e.stopPropagation()}>
-            <h2>Shadertoy Wallpapers{version() ? ` ${version()}` : ""}</h2>
-            <p>Fondos animados para KDE Plasma a partir de shaders de Shadertoy.</p>
+            <h2>Ñandutí{version() ? ` ${version()}` : ""}</h2>
+            <p>Fondos animados para KDE Plasma a partir de shaders. Inspirado en Shadertoy.</p>
             <p>
               Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy. Shadertoy es de sus
               autores, Beautypi (Iñigo Quilez y Pol Jeremias).

@@ -12,7 +12,7 @@
 // Kept free of `//` comments inside the code: some browsers put a bookmark on one line.
 
 const SOURCE = `(async () => {
-  const say = (text) => alert("Shadertoy Wallpapers: " + text);
+  const say = (text) => alert("Ñandutí: " + text);
   try {
     const match = location.pathname.match(/^\\/(?:view|embed)\\/([A-Za-z0-9]{6})/);
     const onShadertoy = /(^|\\.)shadertoy\\.com$/.test(location.hostname) || window.__shadertoyWallpapersTest;

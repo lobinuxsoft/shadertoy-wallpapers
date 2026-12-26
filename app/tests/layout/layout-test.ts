@@ -137,7 +137,9 @@ setTimeout(() => {
     if (!about) found.push("Acerca de opens nothing");
     else if (r && (r.bottom > window.innerHeight + 1 || r.top < -1)) found.push(`Acerca de runs ${Math.round(r.top)}..${Math.round(r.bottom)} in ${window.innerHeight}px`);
     if (about && !about.textContent?.includes("no es oficial de Shadertoy")) found.push("Acerca de does not say the app is not official");
+    if (about && !/Ñandutí[^]*Inspirado en Shadertoy/.test(about.textContent ?? "")) found.push("Acerca de does not name the app and what inspired it");
     if (about && !about.textContent?.includes("0.1.0")) found.push("Acerca de shows no version");
   }
+  if (document.body.textContent?.includes("Shadertoy Wallpapers")) found.push("the app's old name is still on screen");
   document.title = "DONE:" + JSON.stringify(found);
 }, 1800);

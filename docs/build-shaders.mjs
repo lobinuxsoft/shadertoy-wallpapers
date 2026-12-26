@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const AUTHOR = "Shadertoy Wallpapers";
+const AUTHOR = "Ñandutí";
 const NAMES = {
   olas: ["Olas al atardecer", "Los colores del ícono de la app, en movimiento. Una sola pasada."],
   tinta: ["Tinta viva", "Tinta arrastrada por remolinos: Buffer A se lee a sí mismo en cada cuadro."],
