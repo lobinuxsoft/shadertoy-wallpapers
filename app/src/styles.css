@@ -102,7 +102,7 @@ main { display: grid; grid-template-columns: 340px minmax(0, 1fr); }
 .screen { flex: none; width: 100%; max-width: var(--wide); margin: 0 auto; padding: 10px; background: var(--bezel); border: 2px solid var(--rim); border-radius: 20px; box-shadow: 0 24px 0 -12px #120c2e; }
 .canvas { position: relative; }
 .canvas canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 11px; }
-.canvas.empty canvas { background: url(./assets/olas.jpg) center / cover; }
+.canvas.empty canvas { background: url(./assets/olas.jpg) center / cover no-repeat; }
 .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; pointer-events: none; }
 .note span { padding: 6px 14px; border-radius: 8px; background: rgb(12 8 34 / 0.78); }
 
