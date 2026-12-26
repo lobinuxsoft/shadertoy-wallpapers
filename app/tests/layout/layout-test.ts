@@ -2,7 +2,6 @@
 // and three screens, and reports through document.title whether anything spills out of the
 // window or overlaps. Built with tests/layout/vite.config.ts, run by run_layout_test.py.
 
-import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 
 const shader = {
@@ -39,6 +38,7 @@ const answers: Record<string, unknown> = {
   "plugin:app|version": "0.1.0",
   cached_shader: { ...shader, id: "aaaaaa", name: "Midvinternatt (xmasshaderjam)", author: "dathor" },
   has_api_key: false,
+  import_json: [shader],
 };
 
 const params = new URLSearchParams(location.search);
@@ -83,8 +83,17 @@ function problems(): string[] {
 
 const savedTab = params.get("tab") === "Mis shaders";
 void import("../../src/index.tsx");
+// Loads the file the bookmark saves, as the user does; the mocked backend answers with `shader`.
+const loadFile = () => {
+  const input = document.querySelector<HTMLInputElement>('.intro input[type="file"]');
+  if (!input) return;
+  const files = new DataTransfer();
+  files.items.add(new File(["{}"], "abcdef.shadertoy-wallpapers.json", { type: "application/json" }));
+  input.files = files.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+};
 // The Mis shaders case opens a saved shader from its card instead of importing one.
-if (!savedTab) setTimeout(() => void emit("shader-imported", shader), 400);
+if (!savedTab) setTimeout(loadFile, 400);
 setTimeout(() => {
   if (params.get("tab")) (Array.from(document.querySelectorAll("header button")).find((b) => b.textContent === params.get("tab")) as HTMLElement | undefined)?.click();
 }, 600);
@@ -93,6 +102,7 @@ if (params.get("tab") === "Error")
   setTimeout(() => (Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Guardar") as HTMLElement | undefined)?.click(), 900);
 setTimeout(() => {
   const found = problems();
+  if (!savedTab && document.querySelector(".details h2")?.textContent !== shader.name) found.push("the loaded file shows no shader");
   if (savedTab) {
     const title = document.querySelector(".details h2")?.textContent;
     if (title !== "Midvinternatt (xmasshaderjam)") found.push(`a saved shader's card shows no preview (title: ${title})`);
