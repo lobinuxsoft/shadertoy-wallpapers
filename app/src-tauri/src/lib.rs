@@ -14,6 +14,7 @@ mod plasma;
 mod plugin;
 mod qsb;
 mod shadertoy;
+mod window;
 
 use reqwest::Client;
 use tauri::{AppHandle, Builder, Runtime, State};
@@ -208,7 +209,9 @@ pub fn run() {
     if let Err(e) = desktop::ensure_entry() {
         eprintln!("could not write the app's desktop entry: {e}");
     }
-    let result = setup(tauri::Builder::default()).run(tauri::generate_context!());
+    let result = setup(tauri::Builder::default())
+        .setup(|app| window::open(app))
+        .run(tauri::generate_context!());
     if let Err(e) = result {
         eprintln!("failed to run the app: {e}");
         std::process::exit(1);

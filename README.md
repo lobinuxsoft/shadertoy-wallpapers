@@ -72,6 +72,10 @@ cada vez que se abre, si falta o si es de otra versión.
 La primera vez que la app instala o actualiza el plugin, Plasma lo toma después de reiniciarse:
 cerrá sesión y volvé a entrar (o corré `plasmashell --replace`).
 
+La ventana se abre maximizada la primera vez y, desde ahí, como la dejaste: maximizada, a pantalla
+completa o con tu tamaño (lo recuerda en `~/.local/share/shadertoy-wallpapers/window.json`, así
+que sobrevive a las actualizaciones). El lugar lo elige Plasma: en Wayland las apps no pueden.
+
 ## Mis shaders
 
 La pestaña *Mis shaders* lista lo que guardaste. Tocá uno para verlo en la vista previa; desde
