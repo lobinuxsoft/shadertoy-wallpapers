@@ -117,6 +117,23 @@ sistema. *Acerca de* muestra la versión que tenés.
   desde el código, la app crea uno oculto en `~/.local/share/applications/` al abrirse. Si la
   primera vez sigue genérico, cerrá y volvé a abrir la app.
 
+## Reportar un problema
+
+El botón *Reportar un problema* está abajo a la derecha, al lado de donde la app muestra los errores, y
+en *Acerca de*. Junta el error que hay en pantalla, el enlace del shader y los datos del sistema
+(versión de la app y cómo está instalada, distro, Plasma, `qsb`, placa de video), te los muestra, y
+con *Abrir GitHub* abre en tu navegador una issue con todo eso ya puesto. Ahí contás qué pasó y la
+enviás vos, desde tu cuenta: la app no envía nada ni te pide datos de GitHub. *Proponer una idea* abre
+el otro formulario.
+
+Las issues son públicas. Por eso la app saca antes tu carpeta personal, tu usuario y los parámetros de
+las direcciones (ahí viaja la API key), y del shader pone solo el enlace, nunca el código. Un error muy
+largo entra cortado, porque GitHub limita el largo de la dirección; con *Copiar los datos* lo tenés
+entero, y también sirve si no se abre ningún navegador.
+
+Los formularios están en `.github/ISSUE_TEMPLATE/`. La app los abre por el nombre del archivo y completa
+los campos `error`, `shader` y `sistema` (`report.rs`), así que esos nombres no se cambian de un solo lado.
+
 ## Cómo traer un shader
 
 No hace falta API key. En *Traer un shader* hay cuatro caminos:

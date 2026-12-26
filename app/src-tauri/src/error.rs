@@ -4,7 +4,7 @@ use serde::{Serialize, Serializer};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("no se pudo conectar con Shadertoy: {0}")]
-    Http(#[from] reqwest::Error),
+    Http(reqwest::Error),
     #[error("Shadertoy rechazó el pedido: {0}")]
     Api(String),
     #[error("este shader todavía no se puede usar de fondo: {0}")]
@@ -43,10 +43,17 @@ pub enum Error {
     InUse(String),
     #[error("no encontré la carpeta de datos del usuario")]
     NoDataDir,
-    #[error("no pude abrir tu navegador ({0}); entrá a shadertoy.com a mano")]
-    Browser(String),
+    #[error("no pude abrir tu navegador ({0}); entrá a {1} a mano")]
+    Browser(String, &'static str),
     #[error("la tarea se cortó: {0}")]
     Join(String),
+}
+
+impl From<reqwest::Error> for Error {
+    /// Without the address: its query carries the user's API key, and this text is shown.
+    fn from(e: reqwest::Error) -> Self {
+        Error::Http(e.without_url())
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

@@ -11,6 +11,8 @@
     "allow-save-shader",
     "allow-import-json",
     "allow-open-browser",
+    "allow-prepare-report",
+    "allow-open-report",
     "allow-add-picture",
     "allow-add-cubemap",
     "allow-media",

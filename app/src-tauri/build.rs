@@ -5,6 +5,8 @@ const COMMANDS: &[&str] = &[
     "save_shader",
     "import_json",
     "open_browser",
+    "prepare_report",
+    "open_report",
     "add_picture",
     "add_cubemap",
     "media",
