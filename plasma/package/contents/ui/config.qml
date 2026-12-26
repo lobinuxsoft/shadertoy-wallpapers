@@ -24,7 +24,7 @@ Kirigami.FormLayout {
         textFormat: Text.PlainText
         text: page.cfg_ShaderScene.length > 0
             ? i18n("«%1» por %2", page.cfg_ShaderName, page.cfg_ShaderAuthor)
-            : i18n("Ninguno. Elegilo desde la app Shadertoy Wallpapers.")
+            : i18n("Ninguno. Elegilo desde la app Ñandutí.")
     }
 
     QQC2.SpinBox {

@@ -297,7 +297,8 @@ export default function App() {
         <div class="brand">
           <img src={icon} alt="" width="36" height="36" />
           <div>
-            <span>Shadertoy Wallpapers</span>
+            <span>Ñandutí</span>
+            <small>inspirado en Shadertoy</small>
           </div>
         </div>
         <nav aria-label="Secciones">

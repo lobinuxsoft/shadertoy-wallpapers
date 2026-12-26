@@ -1,7 +1,7 @@
 [package]
 name = "shadertoy-wallpapers"
 version = "0.2.1"
-description = "Busca shaders de Shadertoy y los prepara como fondo de KDE Plasma"
+description = "Shaders animados de fondo en KDE Plasma, inspirado en Shadertoy"
 authors = ["Lobinux"]
 license = "GPL-3.0-or-later"
 edition = "2024"

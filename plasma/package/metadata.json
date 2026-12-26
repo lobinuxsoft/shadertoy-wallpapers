@@ -9,12 +9,11 @@
         "Icon": "shadertoy-wallpapers",
         "Id": "ar.lobinux.shadertoywallpaper",
         "License": "GPL-3.0-or-later",
-        "Name": "Shadertoy Wallpaper",
-        "Name[es]": "Fondo Shadertoy",
-        "Description": "Animated wallpaper from a Shadertoy shader (buffers and textures included), always crediting its author",
-        "Description[es]": "Fondo animado con un shader de Shadertoy (con buffers y texturas), siempre con el crédito de su autor",
+        "Name": "Ñandutí",
+        "Description": "Animated shader wallpaper, inspired by Shadertoy (buffers and textures included), always crediting the shader's author",
+        "Description[es]": "Fondo animado con un shader, inspirado en Shadertoy (con buffers y texturas), siempre con el crédito de su autor",
         "Version": "0.2.1",
-        "Website": "https://github.com/lobinuxsoft/shadertoy-wallpapers"
+        "Website": "https://github.com/lobinuxsoft/nanduti"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }

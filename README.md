@@ -1,6 +1,8 @@
-# Shadertoy Wallpapers
+# Ñandutí
 
-Fondos de pantalla animados para KDE Plasma 6 con shaders de [Shadertoy](https://www.shadertoy.com).
+Fondos de pantalla animados con shaders para KDE Plasma 6, inspirado en
+[Shadertoy](https://www.shadertoy.com). El nombre es el del encaje guaraní, "tela de araña". Antes se
+llamaba Shadertoy Wallpapers, y algunos [nombres técnicos](#nombres-técnicos) siguen siendo esos.
 Proyecto aparte; más adelante se suma a YaguareteOS.
 
 Esta app no es oficial de Shadertoy ni está afiliada a Shadertoy. Cada shader es de su autor y
@@ -45,7 +47,7 @@ mismo) se comporta igual.
 ## Instalación
 
 Las versiones están en la página de
-[releases](https://github.com/lobinuxsoft/shadertoy-wallpapers/releases) como AppImage (cualquier
+[releases](https://github.com/lobinuxsoft/nanduti/releases) como AppImage (cualquier
 distro, y lo más simple en Bazzite y YaguareteOS), `.rpm` (Fedora) y `.deb` (Debian, Ubuntu). La
 app se actualiza sola. También se puede compilar desde el código (ver [Desarrollo](#desarrollo)).
 
@@ -86,9 +88,8 @@ shader que esté de fondo en alguna pantalla; las imágenes que comparte con otr
 quedan.
 
 También podés cambiar FPS, resolución y pausa de un fondo ya puesto desde Plasma: clic derecho en
-el escritorio → *Configurar escritorio y fondo de pantalla*, con el tipo de fondo *Fondo
-Shadertoy*. Ahí también se elige si se pausa con una ventana a pantalla completa (activado por
-defecto) o maximizada.
+el escritorio → *Configurar escritorio y fondo de pantalla*, con el tipo de fondo *Ñandutí*. Ahí
+también se elige si se pausa con una ventana a pantalla completa (activado por defecto) o maximizada.
 
 ## Actualizaciones
 
@@ -223,13 +224,31 @@ cd app && npm run tauri build
   3. `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/shadertoy-wallpapers.key` y
      `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (escribí la contraseña).
   Sin esto, el workflow de release se detiene con un aviso en vez de publicar algo sin firmar.
-- **Nombre en el escritorio:** `productName` es `shadertoy-wallpapers`, igual que el nombre de
-  programa con el que GTK anuncia la ventana, porque los paquetes llaman así al `.desktop` y KDE
-  busca el ícono en el `.desktop` con ese nombre. El nombre que se ve en el menú sale de
-  `app/src-tauri/linux/desktop.hbs`.
+- **Nombre en el escritorio:** el que se ve en el menú sale de `app/src-tauri/linux/desktop.hbs`.
+  YaguareteOS copia ese `.desktop` una sola vez, al instalar la AppImage; al abrirse, la app le
+  cambia el nombre viejo por el nuevo (`desktop.rs`).
 - **Paquete para una imagen:** el `.rpm` depende de `qt6-qtshadertools` (para `qsb`) y de
   WebKitGTK. Instalado en la imagen, la app pone el plugin de Plasma de cada usuario la primera vez
   que la abre, y lo cambia cuando una imagen nueva trae otra versión.
+
+### Nombres técnicos
+
+La app se llamaba Shadertoy Wallpapers. Estos identificadores no se ven al usarla y quedan como
+estaban, porque cambiarlos rompería lo que ya está instalado:
+
+| Identificador | Qué pasaría al cambiarlo |
+|---|---|
+| `productName` `shadertoy-wallpapers`: nombre de los paquetes, del programa, del `.desktop` y del ícono | El `.deb` y el `.rpm` nuevos serían otro paquete y no reemplazarían al instalado. El instalador de YaguareteOS busca la AppImage y el `.desktop` con ese nombre. KDE busca el ícono en el `.desktop` que se llama como el programa que GTK anuncia (`APP_ID`) |
+| `identifier` `ar.lobinux.shadertoywallpapers` | Decide la carpeta donde la ventana guarda lo suyo, como las imágenes de las tarjetas; empezaría vacía |
+| `~/.local/share/shadertoy-wallpapers/` | Ahí están los shaders guardados y el estado de la ventana, y los fondos puestos leen los archivos de esa ruta |
+| Id del plugin, `ar.lobinux.shadertoywallpaper` | Plasma recuerda el fondo por ese id: el escritorio se quedaría sin él |
+| Servicio del llavero, `ar.lobinux.shadertoywallpapers` | La API key guardada no aparecería |
+| Clave `shadertoyWallpapers` de los archivos `.shadertoy-wallpapers.json` | Los que ya bajaste, y los que baja un marcador guardado antes, dejarían de cargar |
+| Clave de firma | Las versiones instaladas rechazarían la actualización |
+
+El repo también se llamaba `shadertoy-wallpapers`. GitHub redirige esa dirección, y por ahí buscan
+su actualización las versiones hasta la 0.2.2: no hay que crear otro repo con ese nombre, porque
+cortaría la redirección.
 
 ## Cómo funciona
 
